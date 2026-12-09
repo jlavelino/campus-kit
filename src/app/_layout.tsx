@@ -13,7 +13,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: '#F8FAFC' },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'CampusKit' }} />
+        <Stack.Screen name="index" options={{ headerShown: false }} />
       </Stack>
     </GestureHandlerRootView>
   );
