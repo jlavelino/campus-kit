@@ -1,5 +1,6 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { ID_PRESETS } from '@/features/id-photo/constants/presets';
@@ -33,13 +34,11 @@ const UPCOMING_TOOLS: UpcomingTool[] = [
 ];
 
 export default function HomeScreen() {
+  const router = useRouter();
   const presetLabels = Object.values(ID_PRESETS).map((preset) => preset.label);
 
   const handleOpenIdPhotoStudio = () => {
-    Alert.alert(
-      'ID Photo Studio',
-      'Photo picker & camera screen will be wired in Step 1.3.'
-    );
+    router.push('/id-photo');
   };
 
   return (
