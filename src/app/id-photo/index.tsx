@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
+import { normalizeImage } from '@/features/id-photo/services/imageNormalizer';
 import { useIdPhotoStore } from '@/features/id-photo/store/useIdPhotoStore';
 
 const PHOTO_TIPS = [
@@ -15,7 +16,8 @@ const PHOTO_TIPS = [
 
 export default function IdPhotoSourceScreen() {
   const sourceUri = useIdPhotoStore((state) => state.sourceUri);
-  const setSourceUri = useIdPhotoStore((state) => state.setSourceUri);
+  const sourceDimensions = useIdPhotoStore((state) => state.sourceDimensions);
+  const setSourcePhoto = useIdPhotoStore((state) => state.setSourcePhoto);
   const [isPicking, setIsPicking] = useState(false);
 
   const handlePickFromGallery = async () => {
@@ -39,12 +41,21 @@ export default function IdPhotoSourceScreen() {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        setSourceUri(result.assets[0].uri);
+        const asset = result.assets[0];
+        const normalized = await normalizeImage({
+          uri: asset.uri,
+          width: asset.width,
+          height: asset.height,
+        });
+        setSourcePhoto(normalized.uri, {
+          width: normalized.width,
+          height: normalized.height,
+        });
       }
     } catch (error) {
       Alert.alert(
-        'Could Not Open Gallery',
-        error instanceof Error ? error.message : 'Something went wrong while selecting your photo.'
+        'Could Not Process Photo',
+        error instanceof Error ? error.message : 'Something went wrong while preparing your photo.'
       );
     } finally {
       setIsPicking(false);
@@ -87,6 +98,11 @@ export default function IdPhotoSourceScreen() {
                 contentFit="contain"
               />
             </View>
+            {sourceDimensions ? (
+              <Text style={styles.metaText}>
+                Ready for editing • {sourceDimensions.width} × {sourceDimensions.height} px
+              </Text>
+            ) : null}
             <View style={styles.previewActions}>
               <Button
                 label="Change Photo"
@@ -214,6 +230,12 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: '100%',
+  },
+  metaText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    textAlign: 'center',
   },
   previewActions: {
     flexDirection: 'row',
