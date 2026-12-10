@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, ScreenHeader } from '@/shared/components';
@@ -15,6 +16,7 @@ const PHOTO_TIPS = [
 ];
 
 export default function IdPhotoSourceScreen() {
+  const router = useRouter();
   const sourceUri = useIdPhotoStore((state) => state.sourceUri);
   const sourceDimensions = useIdPhotoStore((state) => state.sourceDimensions);
   const setSourcePhoto = useIdPhotoStore((state) => state.setSourcePhoto);
@@ -63,10 +65,7 @@ export default function IdPhotoSourceScreen() {
   };
 
   const handleOpenCamera = () => {
-    Alert.alert(
-      'In-App Camera',
-      'Camera capture with the head-and-shoulders alignment guide will be added in Step 1.5.'
-    );
+    router.push('/id-photo/camera');
   };
 
   const handleContinueToCrop = () => {
@@ -105,18 +104,24 @@ export default function IdPhotoSourceScreen() {
             ) : null}
             <View style={styles.previewActions}>
               <Button
-                label="Change Photo"
+                label="Gallery"
                 variant="outline"
                 onPress={handlePickFromGallery}
                 loading={isPicking}
                 style={styles.halfButton}
               />
               <Button
-                label="Continue"
-                onPress={handleContinueToCrop}
+                label="Retake"
+                variant="outline"
+                onPress={handleOpenCamera}
                 style={styles.halfButton}
               />
             </View>
+            <Button
+              label="Continue to Crop"
+              onPress={handleContinueToCrop}
+              fullWidth
+            />
           </Card>
         ) : (
           <View style={styles.sourceOptions}>
@@ -133,17 +138,14 @@ export default function IdPhotoSourceScreen() {
               />
             </Card>
 
-            <Card onPress={handleOpenCamera} muted style={styles.optionCard}>
-              <View style={styles.optionHeader}>
-                <Text style={styles.optionTitle}>Take a Photo</Text>
-                <Text style={styles.nextBadge}>Step 1.5</Text>
-              </View>
+            <Card onPress={handleOpenCamera} style={styles.optionCard}>
+              <Text style={styles.optionTitle}>Take a Photo</Text>
               <Text style={styles.optionDescription}>
                 Use the in-app camera with a head-and-shoulders framing guide.
               </Text>
               <Button
                 label="Open Camera"
-                variant="outline"
+                variant="secondary"
                 onPress={handleOpenCamera}
                 fullWidth
               />

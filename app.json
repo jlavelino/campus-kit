@@ -33,6 +33,13 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "CampusKit needs camera access so you can capture ID photos offline.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
