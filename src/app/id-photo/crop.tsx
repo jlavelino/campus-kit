@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   StyleSheet,
@@ -9,6 +9,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { CustomSizeModal } from '@/features/id-photo/components/CustomSizeModal';
@@ -92,6 +97,70 @@ export default function IdPhotoCropScreen() {
     return computeCoverImageSize(cropFrame, sourceDimensions);
   }, [cropFrame, sourceDimensions]);
 
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const savedTranslateX = useSharedValue(0);
+  const savedTranslateY = useSharedValue(0);
+  const maxOffsetX = useSharedValue(0);
+  const maxOffsetY = useSharedValue(0);
+
+  useEffect(() => {
+    if (!cropFrame || !baseImageSize) {
+      maxOffsetX.value = 0;
+      maxOffsetY.value = 0;
+      return;
+    }
+
+    const nextMaxX = Math.max(0, (baseImageSize.width - cropFrame.width) / 2);
+    const nextMaxY = Math.max(0, (baseImageSize.height - cropFrame.height) / 2);
+    maxOffsetX.value = nextMaxX;
+    maxOffsetY.value = nextMaxY;
+
+    translateX.value = 0;
+    translateY.value = 0;
+    savedTranslateX.value = 0;
+    savedTranslateY.value = 0;
+  }, [
+    cropFrame,
+    baseImageSize,
+    maxOffsetX,
+    maxOffsetY,
+    translateX,
+    translateY,
+    savedTranslateX,
+    savedTranslateY,
+  ]);
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .onUpdate((event) => {
+          const nextX = savedTranslateX.value + event.translationX;
+          const nextY = savedTranslateY.value + event.translationY;
+
+          translateX.value = Math.max(
+            -maxOffsetX.value,
+            Math.min(maxOffsetX.value, nextX)
+          );
+          translateY.value = Math.max(
+            -maxOffsetY.value,
+            Math.min(maxOffsetY.value, nextY)
+          );
+        })
+        .onEnd(() => {
+          savedTranslateX.value = translateX.value;
+          savedTranslateY.value = translateY.value;
+        }),
+    [maxOffsetX, maxOffsetY, savedTranslateX, savedTranslateY, translateX, translateY]
+  );
+
+  const animatedImageStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+    ],
+  }));
+
   const handleStageLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     if (width !== stageSize.width || height !== stageSize.height) {
@@ -134,17 +203,20 @@ export default function IdPhotoCropScreen() {
           style={styles.header}
         />
 
-        <View style={styles.stage} onLayout={handleStageLayout}>
-          {baseImageSize ? (
-            <Image
-              source={{ uri: sourceUri }}
-              style={{
-                width: baseImageSize.width,
-                height: baseImageSize.height,
-              }}
-              contentFit="cover"
-            />
-          ) : null}
+        <GestureDetector gesture={panGesture}>
+          <View style={styles.stage} onLayout={handleStageLayout}>
+            {baseImageSize ? (
+              <Animated.View style={animatedImageStyle}>
+                <Image
+                  source={{ uri: sourceUri }}
+                  style={{
+                    width: baseImageSize.width,
+                    height: baseImageSize.height,
+                  }}
+                  contentFit="cover"
+                />
+              </Animated.View>
+            ) : null}
 
           {cropFrame ? (
             <View style={styles.maskOverlay} pointerEvents="none">
@@ -202,12 +274,13 @@ export default function IdPhotoCropScreen() {
             </View>
           ) : null}
 
-          <View style={styles.specBadge} pointerEvents="none">
-            <Text style={styles.specBadgeText}>
-              {activePreset.label} ({activePreset.widthPx}×{activePreset.heightPx})
-            </Text>
+            <View style={styles.specBadge} pointerEvents="none">
+              <Text style={styles.specBadgeText}>
+                {activePreset.label} ({activePreset.widthPx}×{activePreset.heightPx})
+              </Text>
+            </View>
           </View>
-        </View>
+        </GestureDetector>
 
         <View style={styles.bottomPanel}>
           <PresetSelector
