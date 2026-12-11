@@ -27,6 +27,8 @@ interface Size {
 }
 
 const STAGE_PADDING = 24;
+const MIN_SCALE = 1;
+const MAX_SCALE = 4;
 
 function computeCropFrame(stage: Size, aspectRatio: number) {
   const maxWidth = Math.max(1, stage.width - STAGE_PADDING * 2);
@@ -101,63 +103,122 @@ export default function IdPhotoCropScreen() {
   const translateY = useSharedValue(0);
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
-  const maxOffsetX = useSharedValue(0);
-  const maxOffsetY = useSharedValue(0);
+  const scale = useSharedValue(MIN_SCALE);
+  const savedScale = useSharedValue(MIN_SCALE);
+  const baseWidth = useSharedValue(0);
+  const baseHeight = useSharedValue(0);
+  const frameWidth = useSharedValue(0);
+  const frameHeight = useSharedValue(0);
 
   useEffect(() => {
     if (!cropFrame || !baseImageSize) {
-      maxOffsetX.value = 0;
-      maxOffsetY.value = 0;
+      baseWidth.value = 0;
+      baseHeight.value = 0;
+      frameWidth.value = 0;
+      frameHeight.value = 0;
       return;
     }
 
-    const nextMaxX = Math.max(0, (baseImageSize.width - cropFrame.width) / 2);
-    const nextMaxY = Math.max(0, (baseImageSize.height - cropFrame.height) / 2);
-    maxOffsetX.value = nextMaxX;
-    maxOffsetY.value = nextMaxY;
+    baseWidth.value = baseImageSize.width;
+    baseHeight.value = baseImageSize.height;
+    frameWidth.value = cropFrame.width;
+    frameHeight.value = cropFrame.height;
 
     translateX.value = 0;
     translateY.value = 0;
     savedTranslateX.value = 0;
     savedTranslateY.value = 0;
+    scale.value = MIN_SCALE;
+    savedScale.value = MIN_SCALE;
   }, [
     cropFrame,
     baseImageSize,
-    maxOffsetX,
-    maxOffsetY,
+    baseWidth,
+    baseHeight,
+    frameWidth,
+    frameHeight,
+    translateX,
+    translateY,
+    savedTranslateX,
+    savedTranslateY,
+    scale,
+    savedScale,
+  ]);
+
+  const composedGesture = useMemo(() => {
+    const panGesture = Gesture.Pan()
+      .onUpdate((event) => {
+        const currentMaxX = Math.max(
+          0,
+          (baseWidth.value * scale.value - frameWidth.value) / 2
+        );
+        const currentMaxY = Math.max(
+          0,
+          (baseHeight.value * scale.value - frameHeight.value) / 2
+        );
+
+        const nextX = savedTranslateX.value + event.translationX;
+        const nextY = savedTranslateY.value + event.translationY;
+
+        translateX.value = Math.max(-currentMaxX, Math.min(currentMaxX, nextX));
+        translateY.value = Math.max(-currentMaxY, Math.min(currentMaxY, nextY));
+      })
+      .onEnd(() => {
+        savedTranslateX.value = translateX.value;
+        savedTranslateY.value = translateY.value;
+      });
+
+    const pinchGesture = Gesture.Pinch()
+      .onUpdate((event) => {
+        const nextScale = Math.max(
+          MIN_SCALE,
+          Math.min(MAX_SCALE, savedScale.value * event.scale)
+        );
+        scale.value = nextScale;
+
+        const currentMaxX = Math.max(
+          0,
+          (baseWidth.value * nextScale - frameWidth.value) / 2
+        );
+        const currentMaxY = Math.max(
+          0,
+          (baseHeight.value * nextScale - frameHeight.value) / 2
+        );
+
+        translateX.value = Math.max(
+          -currentMaxX,
+          Math.min(currentMaxX, translateX.value)
+        );
+        translateY.value = Math.max(
+          -currentMaxY,
+          Math.min(currentMaxY, translateY.value)
+        );
+      })
+      .onEnd(() => {
+        savedScale.value = scale.value;
+        savedTranslateX.value = translateX.value;
+        savedTranslateY.value = translateY.value;
+      });
+
+    return Gesture.Simultaneous(panGesture, pinchGesture);
+  }, [
+    baseWidth,
+    baseHeight,
+    frameWidth,
+    frameHeight,
+    scale,
+    savedScale,
     translateX,
     translateY,
     savedTranslateX,
     savedTranslateY,
   ]);
 
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .onUpdate((event) => {
-          const nextX = savedTranslateX.value + event.translationX;
-          const nextY = savedTranslateY.value + event.translationY;
-
-          translateX.value = Math.max(
-            -maxOffsetX.value,
-            Math.min(maxOffsetX.value, nextX)
-          );
-          translateY.value = Math.max(
-            -maxOffsetY.value,
-            Math.min(maxOffsetY.value, nextY)
-          );
-        })
-        .onEnd(() => {
-          savedTranslateX.value = translateX.value;
-          savedTranslateY.value = translateY.value;
-        }),
-    [maxOffsetX, maxOffsetY, savedTranslateX, savedTranslateY, translateX, translateY]
-  );
-
   const animatedImageStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: translateX.value },
       { translateY: translateY.value },
+      { scale: scale.value },
     ],
   }));
 
@@ -203,7 +264,7 @@ export default function IdPhotoCropScreen() {
           style={styles.header}
         />
 
-        <GestureDetector gesture={panGesture}>
+        <GestureDetector gesture={composedGesture}>
           <View style={styles.stage} onLayout={handleStageLayout}>
             {baseImageSize ? (
               <Animated.View style={animatedImageStyle}>
