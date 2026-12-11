@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -13,6 +14,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
@@ -82,6 +84,7 @@ export default function IdPhotoCropScreen() {
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
 
   const [customModalVisible, setCustomModalVisible] = useState(false);
+  const [showGuide, setShowGuide] = useState(true);
   const [stageSize, setStageSize] = useState<Size>({ width: 0, height: 0 });
 
   const activePreset = getActiveIdPreset(presetKey, customDimensions);
@@ -247,6 +250,15 @@ export default function IdPhotoCropScreen() {
     );
   }
 
+  const handleResetTransform = () => {
+    translateX.value = withTiming(0, { duration: 200 });
+    translateY.value = withTiming(0, { duration: 200 });
+    scale.value = withTiming(MIN_SCALE, { duration: 200 });
+    savedTranslateX.value = 0;
+    savedTranslateY.value = 0;
+    savedScale.value = MIN_SCALE;
+  };
+
   const handleApplyCrop = () => {
     Alert.alert(
       'Crop Extraction',
@@ -331,9 +343,41 @@ export default function IdPhotoCropScreen() {
                 <View style={[styles.corner, styles.cornerTopRight]} />
                 <View style={[styles.corner, styles.cornerBottomLeft]} />
                 <View style={[styles.corner, styles.cornerBottomRight]} />
+
+                {showGuide ? (
+                  <View style={styles.guideOverlay} pointerEvents="none">
+                    <View style={styles.centerVerticalLine} />
+                    <View style={styles.crownLine} />
+                    <View style={styles.eyeLineRow}>
+                      <View style={styles.eyeLine} />
+                      <Text style={styles.eyeLabel}>EYES</Text>
+                    </View>
+                    <View style={styles.chinLine} />
+                  </View>
+                ) : null}
               </View>
             </View>
           ) : null}
+
+            <View style={styles.stageTopControls}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowGuide((prev) => !prev)}
+                style={styles.stagePillButton}
+              >
+                <Text style={styles.stagePillText}>
+                  {showGuide ? 'Guide: On' : 'Guide: Off'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleResetTransform}
+                style={styles.stagePillButton}
+              >
+                <Text style={styles.stagePillText}>Reset Position</Text>
+              </Pressable>
+            </View>
 
             <View style={styles.specBadge} pointerEvents="none">
               <Text style={styles.specBadgeText}>
@@ -435,6 +479,87 @@ const styles = StyleSheet.create({
     right: -1,
     borderBottomWidth: CORNER_THICKNESS,
     borderRightWidth: CORNER_THICKNESS,
+  },
+  guideOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  centerVerticalLine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '50%',
+    width: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  crownLine: {
+    position: 'absolute',
+    top: '12%',
+    left: '16%',
+    right: '16%',
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  eyeLineRow: {
+    position: 'absolute',
+    top: '40%',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  eyeLine: {
+    flex: 1,
+    height: 1.5,
+    backgroundColor: 'rgba(96, 165, 250, 0.9)',
+  },
+  eyeLabel: {
+    position: 'absolute',
+    right: 6,
+    top: -15,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    color: '#93C5FD',
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  chinLine: {
+    position: 'absolute',
+    top: '72%',
+    left: '22%',
+    right: '22%',
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  stageTopControls: {
+    position: 'absolute',
+    top: SPACING.sm,
+    left: SPACING.sm,
+    right: SPACING.sm,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  stagePillButton: {
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+  },
+  stagePillText: {
+    color: COLORS.white,
+    fontSize: 12,
+    fontWeight: '700',
   },
   specBadge: {
     position: 'absolute',
