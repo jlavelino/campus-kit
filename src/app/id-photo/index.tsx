@@ -69,10 +69,7 @@ export default function IdPhotoSourceScreen() {
   };
 
   const handleContinueToCrop = () => {
-    Alert.alert(
-      'Photo Ready',
-      'Your selected photo is saved in state. The interactive 1×1 / 2×2 / Passport cropper arrives in Phase 2.'
-    );
+    router.push('/id-photo/crop');
   };
 
   return (
