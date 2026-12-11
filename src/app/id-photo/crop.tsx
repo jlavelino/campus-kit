@@ -21,6 +21,7 @@ import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { CustomSizeModal } from '@/features/id-photo/components/CustomSizeModal';
 import { PresetSelector } from '@/features/id-photo/components/PresetSelector';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
+import { cropIdPhoto } from '@/features/id-photo/services/cropService';
 import { useIdPhotoStore } from '@/features/id-photo/store/useIdPhotoStore';
 
 interface Size {
@@ -82,9 +83,11 @@ export default function IdPhotoCropScreen() {
   const sourceDimensions = useIdPhotoStore((state) => state.sourceDimensions);
   const presetKey = useIdPhotoStore((state) => state.preset);
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
+  const setCroppedPhoto = useIdPhotoStore((state) => state.setCroppedPhoto);
 
   const [customModalVisible, setCustomModalVisible] = useState(false);
   const [showGuide, setShowGuide] = useState(true);
+  const [isCropping, setIsCropping] = useState(false);
   const [stageSize, setStageSize] = useState<Size>({ width: 0, height: 0 });
 
   const activePreset = getActiveIdPreset(presetKey, customDimensions);
@@ -259,11 +262,45 @@ export default function IdPhotoCropScreen() {
     savedScale.value = MIN_SCALE;
   };
 
-  const handleApplyCrop = () => {
-    Alert.alert(
-      'Crop Extraction',
-      `Target format: ${activePreset.physicalLabel} (${activePreset.widthPx}×${activePreset.heightPx} px). Interactive crop extraction will be wired in Step 2.10.`
-    );
+  const handleApplyCrop = async () => {
+    if (!sourceUri || !sourceDimensions || !cropFrame || !baseImageSize || isCropping) {
+      return;
+    }
+
+    try {
+      setIsCropping(true);
+      const cropped = await cropIdPhoto({
+        sourceUri,
+        sourceWidth: sourceDimensions.width,
+        sourceHeight: sourceDimensions.height,
+        baseWidth: baseImageSize.width,
+        baseHeight: baseImageSize.height,
+        frameWidth: cropFrame.width,
+        frameHeight: cropFrame.height,
+        translateX: translateX.value,
+        translateY: translateY.value,
+        scale: scale.value,
+        targetWidthPx: activePreset.widthPx,
+        targetHeightPx: activePreset.heightPx,
+      });
+
+      setCroppedPhoto(cropped.uri, {
+        width: cropped.width,
+        height: cropped.height,
+      });
+
+      Alert.alert(
+        'Crop Saved',
+        `Extracted ${cropped.width}×${cropped.height} px (${activePreset.physicalLabel} @ 300 DPI). Ready for Phase 3 print sheet export.`
+      );
+    } catch (error) {
+      Alert.alert(
+        'Crop Failed',
+        error instanceof Error ? error.message : 'Unable to crop this photo.'
+      );
+    } finally {
+      setIsCropping(false);
+    }
   };
 
   return (
@@ -395,6 +432,7 @@ export default function IdPhotoCropScreen() {
           <Button
             label="Apply Crop"
             onPress={handleApplyCrop}
+            loading={isCropping}
             fullWidth
           />
         </View>
