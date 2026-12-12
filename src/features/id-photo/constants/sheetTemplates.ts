@@ -190,7 +190,57 @@ export const FOUR_R_MIXED_TEMPLATES: SheetTemplate[] = [
   },
 ];
 
+export const A4_TEMPLATES: SheetTemplate[] = [
+  {
+    id: 'a4-15x-2x2',
+    label: '15 pcs • 2×2 in',
+    description: '3×5 grid of 2×2 photos on A4 with wide home-printer margins.',
+    paperSheet: 'A4',
+    slots: buildGridSlots({
+      paperSheet: 'A4',
+      presetKey: '2x2',
+      columns: 3,
+      rows: 5,
+      gapX: 36,
+      gapY: 36,
+    }),
+  },
+  {
+    id: 'a4-30x-passport',
+    label: '30 pcs • Passport',
+    description: '5×6 grid of DFA Passport (35×45 mm) photos on A4 with safe margins.',
+    paperSheet: 'A4',
+    slots: buildGridSlots({
+      paperSheet: 'A4',
+      presetKey: 'passport',
+      columns: 5,
+      rows: 6,
+      gapX: 32,
+      gapY: 24,
+    }),
+  },
+  {
+    id: 'a4-70x-1x1',
+    label: '70 pcs • 1×1 in',
+    description: '7×10 grid of 1×1 photos on A4 with ≥10 mm outer margins.',
+    paperSheet: 'A4',
+    slots: buildGridSlots({
+      paperSheet: 'A4',
+      presetKey: '1x1',
+      columns: 7,
+      rows: 10,
+      gapX: 24,
+      gapY: 24,
+    }),
+  },
+];
+
 export const SHEET_TEMPLATES: SheetTemplate[] = [
   ...FOUR_R_SINGLE_TEMPLATES,
   ...FOUR_R_MIXED_TEMPLATES,
+  ...A4_TEMPLATES,
 ];
+
+export function getTemplatesForPaper(paperSheet: PaperSheetKey): SheetTemplate[] {
+  return SHEET_TEMPLATES.filter((template) => template.paperSheet === paperSheet);
+}
