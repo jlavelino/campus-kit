@@ -142,4 +142,55 @@ export const FOUR_R_SINGLE_TEMPLATES: SheetTemplate[] = [
   },
 ];
 
-export const SHEET_TEMPLATES: SheetTemplate[] = [...FOUR_R_SINGLE_TEMPLATES];
+function buildMixed4RPackageSlots(): SheetSlot[] {
+  const twoByTwo = ID_PRESETS['2x2'];
+  const oneByOne = ID_PRESETS['1x1'];
+  const slots: SheetSlot[] = [];
+
+  // Top section: 2x2 grid (4 pcs of 2x2 = 1200x1200 px)
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 2; col += 1) {
+      slots.push({
+        id: `mixed-2x2-${row}-${col}`,
+        presetKey: '2x2',
+        x: col * twoByTwo.widthPx,
+        y: row * twoByTwo.heightPx,
+        width: twoByTwo.widthPx,
+        height: twoByTwo.heightPx,
+      });
+    }
+  }
+
+  // Bottom section: 4x2 grid (8 pcs of 1x1 = 1200x600 px)
+  const bottomStartY = twoByTwo.heightPx * 2;
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 4; col += 1) {
+      slots.push({
+        id: `mixed-1x1-${row}-${col}`,
+        presetKey: '1x1',
+        x: col * oneByOne.widthPx,
+        y: bottomStartY + row * oneByOne.heightPx,
+        width: oneByOne.widthPx,
+        height: oneByOne.heightPx,
+      });
+    }
+  }
+
+  return slots;
+}
+
+export const FOUR_R_MIXED_TEMPLATES: SheetTemplate[] = [
+  {
+    id: '4r-mixed-4x2x2-8x1x1',
+    label: 'PH Package • 4× 2×2 + 8× 1×1',
+    description: 'Classic Philippine rush-ID combo tiling a full 4R sheet with zero wasted space.',
+    paperSheet: '4R',
+    isMixed: true,
+    slots: buildMixed4RPackageSlots(),
+  },
+];
+
+export const SHEET_TEMPLATES: SheetTemplate[] = [
+  ...FOUR_R_SINGLE_TEMPLATES,
+  ...FOUR_R_MIXED_TEMPLATES,
+];
