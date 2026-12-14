@@ -289,10 +289,7 @@ export default function IdPhotoCropScreen() {
         height: cropped.height,
       });
 
-      Alert.alert(
-        'Crop Saved',
-        `Extracted ${cropped.width}×${cropped.height} px (${activePreset.physicalLabel} @ 300 DPI). Ready for Phase 3 print sheet export.`
-      );
+      router.push('./export');
     } catch (error) {
       Alert.alert(
         'Crop Failed',
