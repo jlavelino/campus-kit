@@ -40,6 +40,14 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "CampusKit needs photo library access to organize your exported ID photos.",
+          "savePhotosPermission": "CampusKit needs permission to save your 300 DPI ID photos and print sheets to your gallery.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
