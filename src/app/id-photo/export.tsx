@@ -20,6 +20,10 @@ import {
 } from '@/features/id-photo/constants/presets';
 import { getTemplatesForPaper } from '@/features/id-photo/constants/sheetTemplates';
 import { saveImageToGallery } from '@/features/id-photo/services/gallerySaver';
+import {
+  exportSheetAsPdf,
+  sharePdfFile,
+} from '@/features/id-photo/services/pdfExporter';
 import { analyzeSheetLayout } from '@/features/id-photo/services/sheetLayout';
 import {
   renderPrintSheet,
@@ -147,11 +151,43 @@ export default function IdPhotoExportScreen() {
     }
   };
 
-  const handleExportPdf = () => {
-    Alert.alert(
-      'Export Print PDF',
-      `Exact ${sheetSpec.widthPt}×${sheetSpec.heightPt} pt PDF export will be wired in Step 3.12.`
-    );
+  const handleExportPdf = async () => {
+    if (activeExport) return;
+
+    try {
+      setActiveExport('pdf');
+      setStatusMessage(null);
+
+      const rendered = await renderPrintSheet({
+        photoUri: croppedUri,
+        template: activeTemplate,
+        showCutLines,
+        format: 'jpeg',
+      });
+
+      const pdf = await exportSheetAsPdf({
+        sheetImageUri: rendered.uri,
+        paperSheet,
+        templateLabel: activeTemplate.label,
+      });
+
+      const shared = await sharePdfFile(pdf.uri);
+      const message = shared
+        ? `Generated print-ready ${paperSheet} PDF (${pdf.widthPt}×${pdf.heightPt} pt @ 300 DPI).`
+        : `Generated ${paperSheet} PDF, but sharing is unavailable on this device.`;
+
+      setStatusMessage(message);
+      if (!shared) {
+        Alert.alert('PDF Ready', message);
+      }
+    } catch (error) {
+      Alert.alert(
+        'PDF Export Failed',
+        error instanceof Error ? error.message : 'Unable to generate print-ready PDF.'
+      );
+    } finally {
+      setActiveExport(null);
+    }
   };
 
   return (
