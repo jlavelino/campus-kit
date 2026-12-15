@@ -1,0 +1,7 @@
+{
+  "name": "mlkit-segmentation",
+  "version": "1.0.0",
+  "description": "Local Expo Module wrapping Google ML Kit Subject Segmentation for offline ID photo background removal.",
+  "main": "index.ts",
+  "private": true
+}
