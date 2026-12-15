@@ -13,16 +13,32 @@ import { useRouter } from 'expo-router';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { SheetPreview } from '@/features/id-photo/components/SheetPreview';
-import { PAPER_SHEETS, type PaperSheetKey } from '@/features/id-photo/constants/presets';
+import {
+  getActiveIdPreset,
+  PAPER_SHEETS,
+  type PaperSheetKey,
+} from '@/features/id-photo/constants/presets';
 import { getTemplatesForPaper } from '@/features/id-photo/constants/sheetTemplates';
+import { saveImageToGallery } from '@/features/id-photo/services/gallerySaver';
 import { analyzeSheetLayout } from '@/features/id-photo/services/sheetLayout';
+import {
+  renderPrintSheet,
+  renderSingleIdPhoto,
+} from '@/features/id-photo/services/sheetRenderer';
 import { useIdPhotoStore } from '@/features/id-photo/store/useIdPhotoStore';
+
+type ExportAction = 'single' | 'sheet' | 'pdf' | null;
 
 export default function IdPhotoExportScreen() {
   const router = useRouter();
   const croppedUri = useIdPhotoStore((state) => state.croppedUri);
+  const presetKey = useIdPhotoStore((state) => state.preset);
+  const customDimensions = useIdPhotoStore((state) => state.customDimensions);
+  const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
   const paperSheet = useIdPhotoStore((state) => state.paperSheet);
   const setPaperSheet = useIdPhotoStore((state) => state.setPaperSheet);
+
+  const activePreset = getActiveIdPreset(presetKey, customDimensions);
 
   const templates = useMemo(
     () => getTemplatesForPaper(paperSheet),
@@ -33,6 +49,8 @@ export default function IdPhotoExportScreen() {
     templates[0]?.id ?? ''
   );
   const [showCutLines, setShowCutLines] = useState(true);
+  const [activeExport, setActiveExport] = useState<ExportAction>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const stillValid = templates.some((t) => t.id === selectedTemplateId);
@@ -68,18 +86,65 @@ export default function IdPhotoExportScreen() {
     );
   }
 
-  const handleSaveSingle = () => {
-    Alert.alert(
-      'Save Single JPG',
-      'Off-screen 300 DPI gallery export will be wired in Steps 3.8–3.11.'
-    );
+  const handleSaveSingle = async () => {
+    if (activeExport) return;
+
+    try {
+      setActiveExport('single');
+      setStatusMessage(null);
+
+      const rendered = await renderSingleIdPhoto({
+        photoUri: croppedUri,
+        widthPx: activePreset.widthPx,
+        heightPx: activePreset.heightPx,
+        backgroundColor,
+        format: 'jpeg',
+      });
+
+      const saved = await saveImageToGallery(rendered.uri);
+      const location = saved.albumName ? `"${saved.albumName}" album` : 'your gallery';
+      const message = `Saved single ${activePreset.physicalLabel} (${rendered.widthPx}×${rendered.heightPx} px) to ${location}.`;
+
+      setStatusMessage(message);
+      Alert.alert('Saved to Gallery', message);
+    } catch (error) {
+      Alert.alert(
+        'Save Failed',
+        error instanceof Error ? error.message : 'Unable to save single ID photo.'
+      );
+    } finally {
+      setActiveExport(null);
+    }
   };
 
-  const handleSaveSheet = () => {
-    Alert.alert(
-      'Save Sheet JPG',
-      `${activeTemplate.label} (${sheetSpec.widthPx}×${sheetSpec.heightPx} px) export will be wired in Steps 3.9–3.11.`
-    );
+  const handleSaveSheet = async () => {
+    if (activeExport) return;
+
+    try {
+      setActiveExport('sheet');
+      setStatusMessage(null);
+
+      const rendered = await renderPrintSheet({
+        photoUri: croppedUri,
+        template: activeTemplate,
+        showCutLines,
+        format: 'jpeg',
+      });
+
+      const saved = await saveImageToGallery(rendered.uri);
+      const location = saved.albumName ? `"${saved.albumName}" album` : 'your gallery';
+      const message = `Saved ${paperSheet} print sheet (${rendered.widthPx}×${rendered.heightPx} px @ 300 DPI) to ${location}.`;
+
+      setStatusMessage(message);
+      Alert.alert('Sheet Saved to Gallery', message);
+    } catch (error) {
+      Alert.alert(
+        'Export Failed',
+        error instanceof Error ? error.message : 'Unable to save print sheet.'
+      );
+    } finally {
+      setActiveExport(null);
+    }
   };
 
   const handleExportPdf = () => {
@@ -197,10 +262,18 @@ export default function IdPhotoExportScreen() {
           />
         </Card>
 
+        {statusMessage ? (
+          <View style={styles.successBanner}>
+            <Text style={styles.successBannerText}>{statusMessage}</Text>
+          </View>
+        ) : null}
+
         <View style={styles.exportActions}>
           <Button
             label="Export Print-Ready PDF"
             onPress={handleExportPdf}
+            disabled={activeExport !== null}
+            loading={activeExport === 'pdf'}
             fullWidth
           />
           <View style={styles.secondaryRow}>
@@ -208,12 +281,16 @@ export default function IdPhotoExportScreen() {
               label="Save Sheet JPG"
               variant="secondary"
               onPress={handleSaveSheet}
+              disabled={activeExport !== null}
+              loading={activeExport === 'sheet'}
               style={styles.halfButton}
             />
             <Button
               label="Save Single JPG"
               variant="outline"
               onPress={handleSaveSingle}
+              disabled={activeExport !== null}
+              loading={activeExport === 'single'}
               style={styles.halfButton}
             />
           </View>
@@ -353,6 +430,20 @@ const styles = StyleSheet.create({
   },
   exportActions: {
     gap: SPACING.sm,
+  },
+  successBanner: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  successBannerText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#166534',
+    lineHeight: 19,
   },
   secondaryRow: {
     flexDirection: 'row',
