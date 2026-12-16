@@ -1,8 +1,10 @@
 import {
+  BlendMode,
   FilterMode,
   ImageFormat,
   MipmapMode,
   Skia,
+  TileMode,
   type SkCanvas,
   type SkImage,
 } from '@shopify/react-native-skia';
@@ -19,9 +21,11 @@ export type ExportImageFormat = 'jpeg' | 'png';
 
 export interface RenderSingleIdPhotoInput {
   photoUri: string;
+  maskUri?: string | null;
   widthPx: number;
   heightPx: number;
   backgroundColor?: string;
+  edgeFeathering?: boolean;
   format?: ExportImageFormat;
   /** JPEG quality (0–100, default: 95). Ignored for PNG. */
   quality?: number;
@@ -36,6 +40,9 @@ export interface RenderedImageResult {
 
 export interface RenderPrintSheetInput {
   photoUri: string;
+  maskUri?: string | null;
+  backgroundColor?: string;
+  edgeFeathering?: boolean;
   template: SheetTemplate;
   showCutLines?: boolean;
   format?: ExportImageFormat;
@@ -118,15 +125,96 @@ export function writeRenderedBytes(
   return file.uri;
 }
 
+const EXPORT_FEATHER_SIGMA = 1.5;
+
+/**
+ * Composites a foreground photo with an optional alpha mask (and optional edge feathering)
+ * onto a solid background color inside a new SkImage. Caller must dispose the returned SkImage.
+ */
+async function buildCompositedPhotoImage(
+  photoUri: string,
+  maskUri: string | null | undefined,
+  backgroundColor: string,
+  edgeFeathering: boolean
+): Promise<SkImage> {
+  const foreground = await loadSkiaImage(photoUri);
+
+  if (!maskUri) {
+    return foreground;
+  }
+
+  const mask = await loadSkiaImage(maskUri);
+  const width = foreground.width();
+  const height = foreground.height();
+  const surface = Skia.Surface.MakeOffscreen(width, height);
+
+  if (!surface) {
+    mask.dispose();
+    foreground.dispose();
+    throw new Error(
+      `Unable to allocate compositing surface (${width}×${height} px).`
+    );
+  }
+
+  try {
+    const canvas = surface.getCanvas();
+    canvas.drawColor(Skia.Color(backgroundColor));
+
+    // Isolate foreground + DstIn mask inside an offscreen layer so the solid backdrop stays intact.
+    canvas.saveLayer();
+    drawImageCover(canvas, foreground, 0, 0, width, height);
+
+    const maskPaint = Skia.Paint();
+    const blurFilter = edgeFeathering
+      ? Skia.ImageFilter.MakeBlur(
+          EXPORT_FEATHER_SIGMA,
+          EXPORT_FEATHER_SIGMA,
+          TileMode.Clamp,
+          null
+        )
+      : null;
+
+    try {
+      maskPaint.setBlendMode(BlendMode.DstIn);
+      if (blurFilter) {
+        maskPaint.setImageFilter(blurFilter);
+      }
+
+      canvas.drawImageRectOptions(
+        mask,
+        Skia.XYWHRect(0, 0, mask.width(), mask.height()),
+        Skia.XYWHRect(0, 0, width, height),
+        FilterMode.Linear,
+        MipmapMode.Linear,
+        maskPaint
+      );
+    } finally {
+      blurFilter?.dispose();
+      maskPaint.dispose();
+    }
+
+    canvas.restore();
+    surface.flush();
+
+    return surface.makeImageSnapshot();
+  } finally {
+    mask.dispose();
+    foreground.dispose();
+    surface.dispose();
+  }
+}
+
 /**
  * Renders a single ID photo off-screen via Skia at exact 300 DPI pixel dimensions
  * and saves the encoded JPG/PNG to the local cache directory.
  */
 export async function renderSingleIdPhoto({
   photoUri,
+  maskUri = null,
   widthPx,
   heightPx,
   backgroundColor = '#FFFFFF',
+  edgeFeathering = true,
   format = 'jpeg',
   quality = 95,
 }: RenderSingleIdPhotoInput): Promise<RenderedImageResult> {
@@ -137,7 +225,12 @@ export async function renderSingleIdPhoto({
     );
   }
 
-  const image = await loadSkiaImage(photoUri);
+  const image = await buildCompositedPhotoImage(
+    photoUri,
+    maskUri,
+    backgroundColor,
+    edgeFeathering
+  );
 
   try {
     const canvas = surface.getCanvas();
@@ -172,6 +265,9 @@ export async function renderSingleIdPhoto({
  */
 export async function renderPrintSheet({
   photoUri,
+  maskUri = null,
+  backgroundColor = '#FFFFFF',
+  edgeFeathering = true,
   template,
   showCutLines = true,
   format = 'jpeg',
@@ -185,7 +281,12 @@ export async function renderPrintSheet({
     );
   }
 
-  const image = await loadSkiaImage(photoUri);
+  const image = await buildCompositedPhotoImage(
+    photoUri,
+    maskUri,
+    backgroundColor,
+    edgeFeathering
+  );
 
   try {
     const canvas = surface.getCanvas();

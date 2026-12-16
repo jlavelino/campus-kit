@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Button, Card, ScreenHeader } from '@/shared/components';
@@ -99,6 +99,27 @@ const styles = StyleSheet.create({
   halfButton: {
     flex: 1,
   },
+  switchCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
+    gap: SPACING.md,
+  },
+  switchTextCol: {
+    flex: 1,
+  },
+  switchTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  switchSubtitle: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
   emptySafeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -127,6 +148,8 @@ export default function IdPhotoEditScreen() {
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
   const maskUri = useIdPhotoStore((state) => state.maskUri);
   const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
+  const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
+  const setEdgeFeathering = useIdPhotoStore((state) => state.setEdgeFeathering);
   const isSegmenting = useIdPhotoStore((state) => state.isSegmenting);
   const segmentationError = useIdPhotoStore((state) => state.segmentationError);
   const startSegmentation = useIdPhotoStore((state) => state.startSegmentation);
@@ -188,6 +211,7 @@ export default function IdPhotoEditScreen() {
             photoUri={croppedUri}
             maskUri={maskUri}
             backgroundColor={backgroundColor}
+            edgeFeathering={edgeFeathering}
             aspectRatio={aspectRatio}
           />
           <View style={styles.statusRow}>
@@ -250,6 +274,21 @@ export default function IdPhotoEditScreen() {
 
         <Card style={styles.toolCard}>
           <BackgroundColorPicker />
+        </Card>
+
+        <Card style={styles.switchCard}>
+          <View style={styles.switchTextCol}>
+            <Text style={styles.switchTitle}>Edge Feathering</Text>
+            <Text style={styles.switchSubtitle}>
+              Soften hair and shoulder edges against the solid backdrop
+            </Text>
+          </View>
+          <Switch
+            value={edgeFeathering}
+            onValueChange={setEdgeFeathering}
+            trackColor={{ false: COLORS.border, true: COLORS.primaryLight }}
+            thumbColor={edgeFeathering ? COLORS.primary : COLORS.surface}
+          />
         </Card>
 
         <Button

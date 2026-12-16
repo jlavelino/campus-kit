@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
+  Blur,
   Canvas,
   Image as SkiaImage,
   Mask,
@@ -19,12 +20,14 @@ export interface SkiaIdCanvasProps {
   photoUri: string;
   maskUri?: string | null;
   backgroundColor?: string;
+  edgeFeathering?: boolean;
   aspectRatio: number;
   maxWidth?: number;
   style?: StyleProp<ViewStyle>;
 }
 
 const DEFAULT_MAX_WIDTH = 280;
+const PREVIEW_FEATHER_BLUR = 1.2;
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -49,6 +52,7 @@ export function SkiaIdCanvas({
   photoUri,
   maskUri = null,
   backgroundColor = '#FFFFFF',
+  edgeFeathering = true,
   aspectRatio,
   maxWidth = DEFAULT_MAX_WIDTH,
   style,
@@ -100,7 +104,11 @@ export function SkiaIdCanvas({
                     width={canvasSize.width}
                     height={canvasSize.height}
                     fit="cover"
-                  />
+                  >
+                    {edgeFeathering ? (
+                      <Blur blur={PREVIEW_FEATHER_BLUR} />
+                    ) : null}
+                  </SkiaImage>
                 }
               >
                 <SkiaImage

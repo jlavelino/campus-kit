@@ -36,6 +36,8 @@ type ExportAction = 'single' | 'sheet' | 'pdf' | null;
 export default function IdPhotoExportScreen() {
   const router = useRouter();
   const croppedUri = useIdPhotoStore((state) => state.croppedUri);
+  const maskUri = useIdPhotoStore((state) => state.maskUri);
+  const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
   const presetKey = useIdPhotoStore((state) => state.preset);
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
   const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
@@ -99,9 +101,11 @@ export default function IdPhotoExportScreen() {
 
       const rendered = await renderSingleIdPhoto({
         photoUri: croppedUri,
+        maskUri,
         widthPx: activePreset.widthPx,
         heightPx: activePreset.heightPx,
         backgroundColor,
+        edgeFeathering,
         format: 'jpeg',
       });
 
@@ -130,6 +134,9 @@ export default function IdPhotoExportScreen() {
 
       const rendered = await renderPrintSheet({
         photoUri: croppedUri,
+        maskUri,
+        backgroundColor,
+        edgeFeathering,
         template: activeTemplate,
         showCutLines,
         format: 'jpeg',
@@ -160,6 +167,9 @@ export default function IdPhotoExportScreen() {
 
       const rendered = await renderPrintSheet({
         photoUri: croppedUri,
+        maskUri,
+        backgroundColor,
+        edgeFeathering,
         template: activeTemplate,
         showCutLines,
         format: 'jpeg',
