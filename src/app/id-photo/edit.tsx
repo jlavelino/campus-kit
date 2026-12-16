@@ -1,9 +1,9 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Image } from 'expo-image';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
+import { SkiaIdCanvas } from '@/features/id-photo/components/SkiaIdCanvas';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
 import {
   extractForegroundMask,
@@ -125,6 +125,7 @@ export default function IdPhotoEditScreen() {
   const presetKey = useIdPhotoStore((state) => state.preset);
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
   const maskUri = useIdPhotoStore((state) => state.maskUri);
+  const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
   const isSegmenting = useIdPhotoStore((state) => state.isSegmenting);
   const segmentationError = useIdPhotoStore((state) => state.segmentationError);
   const startSegmentation = useIdPhotoStore((state) => state.startSegmentation);
@@ -182,13 +183,12 @@ export default function IdPhotoEditScreen() {
         />
 
         <Card muted style={styles.previewCard}>
-          <View style={[styles.previewFrame, { aspectRatio }]}>
-            <Image
-              source={{ uri: croppedUri }}
-              style={styles.previewImage}
-              contentFit="cover"
-            />
-          </View>
+          <SkiaIdCanvas
+            photoUri={croppedUri}
+            maskUri={maskUri}
+            backgroundColor={backgroundColor}
+            aspectRatio={aspectRatio}
+          />
           <View style={styles.statusRow}>
             <View
               style={[styles.statusDot, maskUri ? styles.statusDotReady : null]}
@@ -197,7 +197,7 @@ export default function IdPhotoEditScreen() {
               {isSegmenting
                 ? 'Removing background offline...'
                 : maskUri
-                  ? 'Alpha mask ready (Skia compositor arrives in Step 4.6)'
+                  ? 'Background removed • Solid backdrop active'
                   : 'Original background'}
             </Text>
           </View>
