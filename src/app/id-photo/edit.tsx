@@ -1,0 +1,259 @@
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Button, Card, ScreenHeader } from '@/shared/components';
+import { COLORS, RADIUS, SPACING } from '@/shared/theme';
+import { SkiaIdCanvas } from '@/features/id-photo/components/SkiaIdCanvas';
+import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
+import {
+  extractForegroundMask,
+  formatBgRemovalError,
+  isOfflineBgRemovalSupported,
+} from '@/features/id-photo/services/bgRemoval';
+import { useIdPhotoStore } from '@/features/id-photo/store/useIdPhotoStore';
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scrollContent: {
+    padding: SPACING.lg,
+    paddingBottom: SPACING.xl,
+  },
+  header: {
+    marginBottom: SPACING.md,
+  },
+  previewCard: {
+    padding: SPACING.md,
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  previewFrame: {
+    width: '100%',
+    maxWidth: 280,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.textMuted,
+  },
+  statusDotReady: {
+    backgroundColor: COLORS.success,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+  },
+  errorBanner: {
+    backgroundColor: '#FEE2E2',
+    borderColor: '#FCA5A5',
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#991B1B',
+    lineHeight: 19,
+  },
+  toolCard: {
+    gap: SPACING.sm,
+    marginBottom: SPACING.lg,
+  },
+  toolTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  toolDescription: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    lineHeight: 19,
+  },
+  toolActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  halfButton: {
+    flex: 1,
+  },
+  emptySafeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    justifyContent: 'center',
+    padding: SPACING.lg,
+  },
+  emptyCard: {
+    gap: SPACING.md,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: COLORS.textMuted,
+    lineHeight: 20,
+  },
+});
+
+export default function IdPhotoEditScreen() {
+  const router = useRouter();
+  const croppedUri = useIdPhotoStore((state) => state.croppedUri);
+  const presetKey = useIdPhotoStore((state) => state.preset);
+  const customDimensions = useIdPhotoStore((state) => state.customDimensions);
+  const maskUri = useIdPhotoStore((state) => state.maskUri);
+  const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
+  const isSegmenting = useIdPhotoStore((state) => state.isSegmenting);
+  const segmentationError = useIdPhotoStore((state) => state.segmentationError);
+  const startSegmentation = useIdPhotoStore((state) => state.startSegmentation);
+  const setMaskUri = useIdPhotoStore((state) => state.setMaskUri);
+  const setSegmentationError = useIdPhotoStore(
+    (state) => state.setSegmentationError
+  );
+  const clearSegmentation = useIdPhotoStore((state) => state.clearSegmentation);
+
+  const activePreset = getActiveIdPreset(presetKey, customDimensions);
+  const aspectRatio = activePreset.widthInches / activePreset.heightInches;
+  const bgRemovalSupported = isOfflineBgRemovalSupported();
+
+  if (!croppedUri) {
+    return (
+      <SafeAreaView style={styles.emptySafeArea} edges={['bottom']}>
+        <Card style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>No Cropped Photo Yet</Text>
+          <Text style={styles.emptyText}>
+            Please crop your ID photo first before removing the background.
+          </Text>
+          <Button
+            label="Back to Crop"
+            onPress={() => router.back()}
+            fullWidth
+          />
+        </Card>
+      </SafeAreaView>
+    );
+  }
+
+  const handleRunSegmentation = async (forceRefresh = false) => {
+    if (isSegmenting) return;
+
+    try {
+      startSegmentation();
+      const result = await extractForegroundMask(croppedUri, { forceRefresh });
+      setMaskUri(result.maskUri);
+    } catch (error) {
+      setSegmentationError(formatBgRemovalError(error));
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <ScreenHeader
+          badge="Step 3 of 4"
+          title="Background & Edit"
+          subtitle={`${activePreset.physicalLabel} • ${activePreset.widthPx}×${activePreset.heightPx} px @ 300 DPI`}
+          style={styles.header}
+        />
+
+        <Card muted style={styles.previewCard}>
+          <SkiaIdCanvas
+            photoUri={croppedUri}
+            maskUri={maskUri}
+            backgroundColor={backgroundColor}
+            aspectRatio={aspectRatio}
+          />
+          <View style={styles.statusRow}>
+            <View
+              style={[styles.statusDot, maskUri ? styles.statusDotReady : null]}
+            />
+            <Text style={styles.statusText}>
+              {isSegmenting
+                ? 'Removing background offline...'
+                : maskUri
+                  ? 'Background removed • Solid backdrop active'
+                  : 'Original background'}
+            </Text>
+          </View>
+        </Card>
+
+        {segmentationError ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{segmentationError}</Text>
+          </View>
+        ) : null}
+
+        <Card style={styles.toolCard}>
+          <Text style={styles.toolTitle}>Offline Background Removal</Text>
+          <Text style={styles.toolDescription}>
+            {bgRemovalSupported
+              ? 'Uses on-device ML Kit Subject Segmentation to separate you from the background with zero internet required.'
+              : 'On-device ML Kit segmentation runs on the Android Development Build. You can still continue directly to Print & Export.'}
+          </Text>
+
+          {maskUri ? (
+            <View style={styles.toolActions}>
+              <Button
+                label="Restore Original"
+                variant="outline"
+                onPress={clearSegmentation}
+                disabled={isSegmenting}
+                style={styles.halfButton}
+              />
+              <Button
+                label="Re-run"
+                variant="secondary"
+                onPress={() => handleRunSegmentation(true)}
+                loading={isSegmenting}
+                style={styles.halfButton}
+              />
+            </View>
+          ) : (
+            <Button
+              label={
+                segmentationError ? 'Retry Background Removal' : 'Remove Background'
+              }
+              variant="secondary"
+              onPress={() => handleRunSegmentation(false)}
+              loading={isSegmenting}
+              fullWidth
+            />
+          )}
+        </Card>
+
+        <Button
+          label="Continue to Print & Export"
+          onPress={() => router.push('./export')}
+          disabled={isSegmenting}
+          fullWidth
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

@@ -289,7 +289,7 @@ export default function IdPhotoCropScreen() {
         height: cropped.height,
       });
 
-      router.push('./export');
+      router.push('./edit');
     } catch (error) {
       Alert.alert(
         'Crop Failed',
