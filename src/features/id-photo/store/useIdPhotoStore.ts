@@ -5,6 +5,11 @@ import {
   type IdPresetKey,
   type PaperSheetKey,
 } from '../constants/presets';
+import {
+  clampAdjustment,
+  DEFAULT_PHOTO_ADJUSTMENTS,
+  type PhotoAdjustments,
+} from '../services/colorFilters';
 
 export interface ImageDimensions {
   width: number;
@@ -46,6 +51,7 @@ interface IdPhotoState {
   brushHardness: BrushHardness;
   maskStrokes: MaskStroke[];
   redoStrokes: MaskStroke[];
+  adjustments: PhotoAdjustments;
   preset: IdPresetKey;
   customDimensions: CustomIdDimensions;
   backgroundColor: string;
@@ -66,6 +72,8 @@ interface IdPhotoState {
   undoStroke: () => void;
   redoStroke: () => void;
   clearStrokes: () => void;
+  setAdjustment: (key: keyof PhotoAdjustments, value: number) => void;
+  resetAdjustments: () => void;
   setPreset: (preset: IdPresetKey) => void;
   setCustomDimensions: (dimensions: CustomIdDimensions) => void;
   setBackgroundColor: (color: string) => void;
@@ -92,6 +100,7 @@ const initialState = {
   brushMode: 'erase' as BrushMode,
   brushSize: 24,
   brushHardness: 'soft' as BrushHardness,
+  adjustments: { ...DEFAULT_PHOTO_ADJUSTMENTS },
   preset: '2x2' as IdPresetKey,
   customDimensions: DEFAULT_CUSTOM_DIMENSIONS,
   backgroundColor: '#FFFFFF',
@@ -179,6 +188,15 @@ export const useIdPhotoStore = create<IdPhotoState>((set) => ({
       };
     }),
   clearStrokes: () => set({ maskStrokes: [], redoStrokes: [] }),
+  setAdjustment: (key, value) =>
+    set((state) => ({
+      adjustments: {
+        ...state.adjustments,
+        [key]: clampAdjustment(value),
+      },
+    })),
+  resetAdjustments: () =>
+    set({ adjustments: { ...DEFAULT_PHOTO_ADJUSTMENTS } }),
   setPreset: (preset) => set({ preset }),
   setCustomDimensions: (customDimensions) =>
     set({ customDimensions, preset: 'custom' }),
