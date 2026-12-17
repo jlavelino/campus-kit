@@ -106,6 +106,7 @@ export function SkiaMaskEditor({
   const [containerWidth, setContainerWidth] = useState(0);
   const [activeStroke, setActiveStroke] = useState<MaskStroke | null>(null);
 
+  const brushMode = useIdPhotoStore((state) => state.brushMode);
   const brushSize = useIdPhotoStore((state) => state.brushSize);
   const brushHardness = useIdPhotoStore((state) => state.brushHardness);
   const maskStrokes = useIdPhotoStore((state) => state.maskStrokes);
@@ -144,7 +145,7 @@ export function SkiaMaskEditor({
           };
           setActiveStroke({
             id: `stroke-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            mode: 'erase',
+            mode: brushMode,
             points: [point],
             sizeRatio: brushSize / canvasSize.width,
             hardness: brushHardness,
@@ -178,7 +179,7 @@ export function SkiaMaskEditor({
             return null;
           });
         }),
-    [canPaint, canvasSize, brushSize, brushHardness, pushStroke]
+    [canPaint, canvasSize, brushMode, brushSize, brushHardness, pushStroke]
   );
 
   const allStrokes = useMemo(
@@ -239,25 +240,28 @@ export function SkiaMaskEditor({
                         ) : null}
                       </SkiaImage>
 
-                      {renderedStrokes.map(({ stroke, strokeWidth, path }) => (
-                        <Path
-                          key={stroke.id}
-                          path={path}
-                          style="stroke"
-                          strokeWidth={strokeWidth}
-                          strokeCap="round"
-                          strokeJoin="round"
-                          blendMode="clear"
-                          color="#000000"
-                        >
-                          {stroke.hardness === 'soft' ? (
-                            <BlurMask
-                              blur={Math.max(1.5, strokeWidth * 0.22)}
-                              style="normal"
-                            />
-                          ) : null}
-                        </Path>
-                      ))}
+                      {renderedStrokes.map(({ stroke, strokeWidth, path }) => {
+                        const isErase = stroke.mode === 'erase';
+                        return (
+                          <Path
+                            key={stroke.id}
+                            path={path}
+                            style="stroke"
+                            strokeWidth={strokeWidth}
+                            strokeCap="round"
+                            strokeJoin="round"
+                            blendMode={isErase ? 'clear' : 'srcOver'}
+                            color={isErase ? '#000000' : '#FFFFFF'}
+                          >
+                            {stroke.hardness === 'soft' ? (
+                              <BlurMask
+                                blur={Math.max(1.5, strokeWidth * 0.22)}
+                                style="normal"
+                              />
+                            ) : null}
+                          </Path>
+                        );
+                      })}
                     </Group>
                   }
                 >

@@ -150,6 +150,7 @@ export default function IdPhotoEditScreen() {
   const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
   const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
   const setEdgeFeathering = useIdPhotoStore((state) => state.setEdgeFeathering);
+  const brushMode = useIdPhotoStore((state) => state.brushMode);
   const isSegmenting = useIdPhotoStore((state) => state.isSegmenting);
   const segmentationError = useIdPhotoStore((state) => state.segmentationError);
   const startSegmentation = useIdPhotoStore((state) => state.startSegmentation);
@@ -222,7 +223,9 @@ export default function IdPhotoEditScreen() {
               {isSegmenting
                 ? 'Removing background offline...'
                 : maskUri
-                  ? 'Drag on photo to erase stray background edges'
+                  ? brushMode === 'erase'
+                    ? 'Erase mode • Drag to remove stray background'
+                    : 'Restore mode • Drag to bring back foreground'
                   : 'Original background'}
             </Text>
           </View>

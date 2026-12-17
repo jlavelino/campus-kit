@@ -1,9 +1,13 @@
 import {
   BlendMode,
+  BlurStyle,
   FilterMode,
   ImageFormat,
   MipmapMode,
+  PaintStyle,
   Skia,
+  StrokeCap,
+  StrokeJoin,
   TileMode,
   type SkCanvas,
   type SkImage,
@@ -11,6 +15,8 @@ import {
 import { File, Paths } from 'expo-file-system';
 import { PAPER_SHEETS, type PaperSheetKey } from '../constants/presets';
 import type { SheetTemplate } from '../constants/sheetTemplates';
+import { buildSkiaPathFromPoints } from '../components/SkiaMaskEditor';
+import type { MaskStroke } from '../store/useIdPhotoStore';
 import {
   CUT_LINE_COLOR,
   CUT_LINE_STROKE_PX,
@@ -22,6 +28,7 @@ export type ExportImageFormat = 'jpeg' | 'png';
 export interface RenderSingleIdPhotoInput {
   photoUri: string;
   maskUri?: string | null;
+  maskStrokes?: MaskStroke[];
   widthPx: number;
   heightPx: number;
   backgroundColor?: string;
@@ -41,6 +48,7 @@ export interface RenderedImageResult {
 export interface RenderPrintSheetInput {
   photoUri: string;
   maskUri?: string | null;
+  maskStrokes?: MaskStroke[];
   backgroundColor?: string;
   edgeFeathering?: boolean;
   template: SheetTemplate;
@@ -127,44 +135,25 @@ export function writeRenderedBytes(
 
 const EXPORT_FEATHER_SIGMA = 1.5;
 
-/**
- * Composites a foreground photo with an optional alpha mask (and optional edge feathering)
- * onto a solid background color inside a new SkImage. Caller must dispose the returned SkImage.
- */
-async function buildCompositedPhotoImage(
-  photoUri: string,
-  maskUri: string | null | undefined,
-  backgroundColor: string,
-  edgeFeathering: boolean
-): Promise<SkImage> {
-  const foreground = await loadSkiaImage(photoUri);
-
-  if (!maskUri) {
-    return foreground;
-  }
-
-  const mask = await loadSkiaImage(maskUri);
-  const width = foreground.width();
-  const height = foreground.height();
-  const surface = Skia.Surface.MakeOffscreen(width, height);
-
-  if (!surface) {
-    mask.dispose();
-    foreground.dispose();
+function buildRefinedMaskImage(
+  baseMask: SkImage,
+  width: number,
+  height: number,
+  edgeFeathering: boolean,
+  maskStrokes: MaskStroke[]
+): SkImage {
+  const maskSurface = Skia.Surface.MakeOffscreen(width, height);
+  if (!maskSurface) {
     throw new Error(
-      `Unable to allocate compositing surface (${width}×${height} px).`
+      `Unable to allocate off-screen mask surface (${width}×${height} px).`
     );
   }
 
   try {
-    const canvas = surface.getCanvas();
-    canvas.drawColor(Skia.Color(backgroundColor));
+    const maskCanvas = maskSurface.getCanvas();
+    maskCanvas.clear(Skia.Color('transparent'));
 
-    // Isolate foreground + DstIn mask inside an offscreen layer so the solid backdrop stays intact.
-    canvas.saveLayer();
-    drawImageCover(canvas, foreground, 0, 0, width, height);
-
-    const maskPaint = Skia.Paint();
+    const basePaint = Skia.Paint();
     const blurFilter = edgeFeathering
       ? Skia.ImageFilter.MakeBlur(
           EXPORT_FEATHER_SIGMA,
@@ -175,21 +164,128 @@ async function buildCompositedPhotoImage(
       : null;
 
     try {
-      maskPaint.setBlendMode(BlendMode.DstIn);
       if (blurFilter) {
-        maskPaint.setImageFilter(blurFilter);
+        basePaint.setImageFilter(blurFilter);
       }
+      maskCanvas.drawImageRectOptions(
+        baseMask,
+        Skia.XYWHRect(0, 0, baseMask.width(), baseMask.height()),
+        Skia.XYWHRect(0, 0, width, height),
+        FilterMode.Linear,
+        MipmapMode.Linear,
+        basePaint
+      );
+    } finally {
+      blurFilter?.dispose();
+      basePaint.dispose();
+    }
 
+    for (const stroke of maskStrokes) {
+      const strokeWidth = Math.max(2, stroke.sizeRatio * width);
+      const path = buildSkiaPathFromPoints(stroke.points, width, height);
+      const strokePaint = Skia.Paint();
+      const maskFilter =
+        stroke.hardness === 'soft'
+          ? Skia.MaskFilter.MakeBlur(
+              BlurStyle.Normal,
+              Math.max(1.5, strokeWidth * 0.22),
+              true
+            )
+          : null;
+
+      try {
+        strokePaint.setStyle(PaintStyle.Stroke);
+        strokePaint.setStrokeWidth(strokeWidth);
+        strokePaint.setStrokeCap(StrokeCap.Round);
+        strokePaint.setStrokeJoin(StrokeJoin.Round);
+        strokePaint.setAntiAlias(true);
+
+        if (stroke.mode === 'erase') {
+          strokePaint.setBlendMode(BlendMode.Clear);
+          strokePaint.setColor(Skia.Color('#000000'));
+        } else {
+          strokePaint.setBlendMode(BlendMode.SrcOver);
+          strokePaint.setColor(Skia.Color('#FFFFFF'));
+        }
+
+        if (maskFilter) {
+          strokePaint.setMaskFilter(maskFilter);
+        }
+
+        maskCanvas.drawPath(path, strokePaint);
+      } finally {
+        maskFilter?.dispose();
+        strokePaint.dispose();
+        path.dispose();
+      }
+    }
+
+    maskSurface.flush();
+    return maskSurface.makeImageSnapshot();
+  } finally {
+    maskSurface.dispose();
+  }
+}
+
+/**
+ * Composites a foreground photo with an optional alpha mask (plus manual Erase/Restore
+ * brush strokes and edge feathering) onto a solid background color inside a new SkImage.
+ * Caller must dispose the returned SkImage.
+ */
+async function buildCompositedPhotoImage(
+  photoUri: string,
+  maskUri: string | null | undefined,
+  maskStrokes: MaskStroke[],
+  backgroundColor: string,
+  edgeFeathering: boolean
+): Promise<SkImage> {
+  const foreground = await loadSkiaImage(photoUri);
+
+  if (!maskUri) {
+    return foreground;
+  }
+
+  const baseMask = await loadSkiaImage(maskUri);
+  const width = foreground.width();
+  const height = foreground.height();
+  const surface = Skia.Surface.MakeOffscreen(width, height);
+
+  if (!surface) {
+    baseMask.dispose();
+    foreground.dispose();
+    throw new Error(
+      `Unable to allocate compositing surface (${width}×${height} px).`
+    );
+  }
+
+  const refinedMask = buildRefinedMaskImage(
+    baseMask,
+    width,
+    height,
+    edgeFeathering,
+    maskStrokes
+  );
+
+  try {
+    const canvas = surface.getCanvas();
+    canvas.drawColor(Skia.Color(backgroundColor));
+
+    // Isolate foreground + DstIn mask inside an offscreen layer so the solid backdrop stays intact.
+    canvas.saveLayer();
+    drawImageCover(canvas, foreground, 0, 0, width, height);
+
+    const maskPaint = Skia.Paint();
+    try {
+      maskPaint.setBlendMode(BlendMode.DstIn);
       canvas.drawImageRectOptions(
-        mask,
-        Skia.XYWHRect(0, 0, mask.width(), mask.height()),
+        refinedMask,
+        Skia.XYWHRect(0, 0, refinedMask.width(), refinedMask.height()),
         Skia.XYWHRect(0, 0, width, height),
         FilterMode.Linear,
         MipmapMode.Linear,
         maskPaint
       );
     } finally {
-      blurFilter?.dispose();
       maskPaint.dispose();
     }
 
@@ -198,7 +294,8 @@ async function buildCompositedPhotoImage(
 
     return surface.makeImageSnapshot();
   } finally {
-    mask.dispose();
+    refinedMask.dispose();
+    baseMask.dispose();
     foreground.dispose();
     surface.dispose();
   }
@@ -211,6 +308,7 @@ async function buildCompositedPhotoImage(
 export async function renderSingleIdPhoto({
   photoUri,
   maskUri = null,
+  maskStrokes = [],
   widthPx,
   heightPx,
   backgroundColor = '#FFFFFF',
@@ -228,6 +326,7 @@ export async function renderSingleIdPhoto({
   const image = await buildCompositedPhotoImage(
     photoUri,
     maskUri,
+    maskStrokes,
     backgroundColor,
     edgeFeathering
   );
@@ -266,6 +365,7 @@ export async function renderSingleIdPhoto({
 export async function renderPrintSheet({
   photoUri,
   maskUri = null,
+  maskStrokes = [],
   backgroundColor = '#FFFFFF',
   edgeFeathering = true,
   template,
@@ -284,6 +384,7 @@ export async function renderPrintSheet({
   const image = await buildCompositedPhotoImage(
     photoUri,
     maskUri,
+    maskStrokes,
     backgroundColor,
     edgeFeathering
   );
