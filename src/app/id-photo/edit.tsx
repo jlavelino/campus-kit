@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { BackgroundColorPicker } from '@/features/id-photo/components/BackgroundColorPicker';
+import { BrushControls } from '@/features/id-photo/components/BrushControls';
 import { SkiaMaskEditor } from '@/features/id-photo/components/SkiaMaskEditor';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
 import {
@@ -273,6 +274,10 @@ export default function IdPhotoEditScreen() {
               fullWidth
             />
           )}
+        </Card>
+
+        <Card style={styles.toolCard}>
+          <BrushControls disabled={!maskUri || isSegmenting} />
         </Card>
 
         <Card style={styles.toolCard}>
