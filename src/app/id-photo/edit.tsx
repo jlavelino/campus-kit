@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { BackgroundColorPicker } from '@/features/id-photo/components/BackgroundColorPicker';
+import { BrushControls } from '@/features/id-photo/components/BrushControls';
 import { SkiaMaskEditor } from '@/features/id-photo/components/SkiaMaskEditor';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
 import {
@@ -150,6 +151,7 @@ export default function IdPhotoEditScreen() {
   const backgroundColor = useIdPhotoStore((state) => state.backgroundColor);
   const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
   const setEdgeFeathering = useIdPhotoStore((state) => state.setEdgeFeathering);
+  const brushMode = useIdPhotoStore((state) => state.brushMode);
   const isSegmenting = useIdPhotoStore((state) => state.isSegmenting);
   const segmentationError = useIdPhotoStore((state) => state.segmentationError);
   const startSegmentation = useIdPhotoStore((state) => state.startSegmentation);
@@ -222,7 +224,9 @@ export default function IdPhotoEditScreen() {
               {isSegmenting
                 ? 'Removing background offline...'
                 : maskUri
-                  ? 'Drag on photo to erase stray background edges'
+                  ? brushMode === 'erase'
+                    ? 'Erase mode • Drag to remove stray background'
+                    : 'Restore mode • Drag to bring back foreground'
                   : 'Original background'}
             </Text>
           </View>
@@ -270,6 +274,10 @@ export default function IdPhotoEditScreen() {
               fullWidth
             />
           )}
+        </Card>
+
+        <Card style={styles.toolCard}>
+          <BrushControls disabled={!maskUri || isSegmenting} />
         </Card>
 
         <Card style={styles.toolCard}>
