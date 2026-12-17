@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { BackgroundColorPicker } from '@/features/id-photo/components/BackgroundColorPicker';
-import { SkiaIdCanvas } from '@/features/id-photo/components/SkiaIdCanvas';
+import { SkiaMaskEditor } from '@/features/id-photo/components/SkiaMaskEditor';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
 import {
   extractForegroundMask,
@@ -207,7 +207,7 @@ export default function IdPhotoEditScreen() {
         />
 
         <Card muted style={styles.previewCard}>
-          <SkiaIdCanvas
+          <SkiaMaskEditor
             photoUri={croppedUri}
             maskUri={maskUri}
             backgroundColor={backgroundColor}
@@ -222,7 +222,7 @@ export default function IdPhotoEditScreen() {
               {isSegmenting
                 ? 'Removing background offline...'
                 : maskUri
-                  ? 'Background removed • Solid backdrop active'
+                  ? 'Drag on photo to erase stray background edges'
                   : 'Original background'}
             </Text>
           </View>
