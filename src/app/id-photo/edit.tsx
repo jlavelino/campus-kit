@@ -64,6 +64,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textMuted,
   },
+  historyRow: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  historyButton: {
+    flex: 1,
+  },
   errorBanner: {
     backgroundColor: '#FEE2E2',
     borderColor: '#FCA5A5',
@@ -152,6 +161,11 @@ export default function IdPhotoEditScreen() {
   const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
   const setEdgeFeathering = useIdPhotoStore((state) => state.setEdgeFeathering);
   const brushMode = useIdPhotoStore((state) => state.brushMode);
+  const maskStrokes = useIdPhotoStore((state) => state.maskStrokes);
+  const redoStrokes = useIdPhotoStore((state) => state.redoStrokes);
+  const undoStroke = useIdPhotoStore((state) => state.undoStroke);
+  const redoStroke = useIdPhotoStore((state) => state.redoStroke);
+  const clearStrokes = useIdPhotoStore((state) => state.clearStrokes);
   const isSegmenting = useIdPhotoStore((state) => state.isSegmenting);
   const segmentationError = useIdPhotoStore((state) => state.segmentationError);
   const startSegmentation = useIdPhotoStore((state) => state.startSegmentation);
@@ -164,6 +178,11 @@ export default function IdPhotoEditScreen() {
   const activePreset = getActiveIdPreset(presetKey, customDimensions);
   const aspectRatio = activePreset.widthInches / activePreset.heightInches;
   const bgRemovalSupported = isOfflineBgRemovalSupported();
+
+  const canUndo = maskStrokes.length > 0 && !isSegmenting;
+  const canRedo = redoStrokes.length > 0 && !isSegmenting;
+  const canResetMask =
+    (maskStrokes.length > 0 || redoStrokes.length > 0) && !isSegmenting;
 
   if (!croppedUri) {
     return (
@@ -230,6 +249,35 @@ export default function IdPhotoEditScreen() {
                   : 'Original background'}
             </Text>
           </View>
+
+          {maskUri ? (
+            <View style={styles.historyRow}>
+              <Button
+                label={maskStrokes.length > 0 ? `Undo (${maskStrokes.length})` : 'Undo'}
+                size="sm"
+                variant="outline"
+                onPress={undoStroke}
+                disabled={!canUndo}
+                style={styles.historyButton}
+              />
+              <Button
+                label="Redo"
+                size="sm"
+                variant="outline"
+                onPress={redoStroke}
+                disabled={!canRedo}
+                style={styles.historyButton}
+              />
+              <Button
+                label="Reset Mask"
+                size="sm"
+                variant="ghost"
+                onPress={clearStrokes}
+                disabled={!canResetMask}
+                style={styles.historyButton}
+              />
+            </View>
+          ) : null}
         </Card>
 
         {segmentationError ? (

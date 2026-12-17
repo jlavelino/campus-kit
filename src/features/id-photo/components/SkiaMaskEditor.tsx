@@ -10,6 +10,7 @@ import {
   Blur,
   BlurMask,
   Canvas,
+  Circle,
   Group,
   Image as SkiaImage,
   Mask,
@@ -39,6 +40,9 @@ export interface SkiaMaskEditorProps {
 
 const DEFAULT_MAX_WIDTH = 280;
 const PREVIEW_FEATHER_BLUR = 1.2;
+const LOUPE_SIZE = 96;
+const LOUPE_ZOOM = 2.2;
+const LOUPE_MARGIN = 10;
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -52,6 +56,28 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  loupeContainer: {
+    position: 'absolute',
+    top: LOUPE_MARGIN,
+    width: LOUPE_SIZE,
+    height: LOUPE_SIZE,
+    borderRadius: LOUPE_SIZE / 2,
+    overflow: 'hidden',
+    borderWidth: 2.5,
+    borderColor: COLORS.white,
+    backgroundColor: COLORS.surface,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  loupeLeft: {
+    left: LOUPE_MARGIN,
+  },
+  loupeRight: {
+    right: LOUPE_MARGIN,
   },
 });
 
@@ -105,6 +131,7 @@ export function SkiaMaskEditor({
 }: SkiaMaskEditorProps) {
   const [containerWidth, setContainerWidth] = useState(0);
   const [activeStroke, setActiveStroke] = useState<MaskStroke | null>(null);
+  const [loupePoint, setLoupePoint] = useState<NormalizedPoint | null>(null);
 
   const brushMode = useIdPhotoStore((state) => state.brushMode);
   const brushSize = useIdPhotoStore((state) => state.brushSize);
@@ -143,6 +170,7 @@ export function SkiaMaskEditor({
             x: clamp01(event.x / canvasSize.width),
             y: clamp01(event.y / canvasSize.height),
           };
+          setLoupePoint(point);
           setActiveStroke({
             id: `stroke-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             mode: brushMode,
@@ -157,6 +185,7 @@ export function SkiaMaskEditor({
             x: clamp01(event.x / canvasSize.width),
             y: clamp01(event.y / canvasSize.height),
           };
+          setLoupePoint(point);
           setActiveStroke((current) => {
             if (!current) return current;
             const prev = current.points[current.points.length - 1];
@@ -172,6 +201,7 @@ export function SkiaMaskEditor({
           });
         })
         .onFinalize(() => {
+          setLoupePoint(null);
           setActiveStroke((current) => {
             if (current && current.points.length > 0) {
               pushStroke(current);
@@ -203,6 +233,94 @@ export function SkiaMaskEditor({
     });
   }, [allStrokes, canvasSize]);
 
+  const renderCompositedScene = () => {
+    if (!canvasSize) return null;
+
+    return (
+      <>
+        <Rect
+          x={0}
+          y={0}
+          width={canvasSize.width}
+          height={canvasSize.height}
+          color={backgroundColor}
+        />
+
+        {photoImage && maskImage ? (
+          <Mask
+            mode="alpha"
+            mask={
+              <Group layer>
+                <SkiaImage
+                  image={maskImage}
+                  x={0}
+                  y={0}
+                  width={canvasSize.width}
+                  height={canvasSize.height}
+                  fit="cover"
+                >
+                  {edgeFeathering ? <Blur blur={PREVIEW_FEATHER_BLUR} /> : null}
+                </SkiaImage>
+
+                {renderedStrokes.map(({ stroke, strokeWidth, path }) => {
+                  const isErase = stroke.mode === 'erase';
+                  return (
+                    <Path
+                      key={stroke.id}
+                      path={path}
+                      style="stroke"
+                      strokeWidth={strokeWidth}
+                      strokeCap="round"
+                      strokeJoin="round"
+                      blendMode={isErase ? 'clear' : 'srcOver'}
+                      color={isErase ? '#000000' : '#FFFFFF'}
+                    >
+                      {stroke.hardness === 'soft' ? (
+                        <BlurMask
+                          blur={Math.max(1.5, strokeWidth * 0.22)}
+                          style="normal"
+                        />
+                      ) : null}
+                    </Path>
+                  );
+                })}
+              </Group>
+            }
+          >
+            <SkiaImage
+              image={photoImage}
+              x={0}
+              y={0}
+              width={canvasSize.width}
+              height={canvasSize.height}
+              fit="cover"
+            />
+          </Mask>
+        ) : photoImage ? (
+          <SkiaImage
+            image={photoImage}
+            x={0}
+            y={0}
+            width={canvasSize.width}
+            height={canvasSize.height}
+            fit="cover"
+          />
+        ) : null}
+      </>
+    );
+  };
+
+  const showLoupe = Boolean(loupePoint && canvasSize && photoImage && maskImage);
+  const loupeOnLeft = loupePoint ? loupePoint.x >= 0.5 : false;
+  const loupeTouchX =
+    loupePoint && canvasSize ? loupePoint.x * canvasSize.width : 0;
+  const loupeTouchY =
+    loupePoint && canvasSize ? loupePoint.y * canvasSize.height : 0;
+  const loupeBrushRadius = Math.min(
+    LOUPE_SIZE * 0.42,
+    Math.max(4, (brushSize * LOUPE_ZOOM) / 2)
+  );
+
   return (
     <View style={[styles.wrapper, style]} onLayout={handleLayout}>
       {canvasSize ? (
@@ -214,77 +332,51 @@ export function SkiaMaskEditor({
             ]}
           >
             <Canvas style={{ width: canvasSize.width, height: canvasSize.height }}>
-              <Rect
-                x={0}
-                y={0}
-                width={canvasSize.width}
-                height={canvasSize.height}
-                color={backgroundColor}
-              />
+              {renderCompositedScene()}
+            </Canvas>
 
-              {photoImage && maskImage ? (
-                <Mask
-                  mode="alpha"
-                  mask={
-                    <Group layer>
-                      <SkiaImage
-                        image={maskImage}
-                        x={0}
-                        y={0}
-                        width={canvasSize.width}
-                        height={canvasSize.height}
-                        fit="cover"
-                      >
-                        {edgeFeathering ? (
-                          <Blur blur={PREVIEW_FEATHER_BLUR} />
-                        ) : null}
-                      </SkiaImage>
-
-                      {renderedStrokes.map(({ stroke, strokeWidth, path }) => {
-                        const isErase = stroke.mode === 'erase';
-                        return (
-                          <Path
-                            key={stroke.id}
-                            path={path}
-                            style="stroke"
-                            strokeWidth={strokeWidth}
-                            strokeCap="round"
-                            strokeJoin="round"
-                            blendMode={isErase ? 'clear' : 'srcOver'}
-                            color={isErase ? '#000000' : '#FFFFFF'}
-                          >
-                            {stroke.hardness === 'soft' ? (
-                              <BlurMask
-                                blur={Math.max(1.5, strokeWidth * 0.22)}
-                                style="normal"
-                              />
-                            ) : null}
-                          </Path>
-                        );
-                      })}
-                    </Group>
-                  }
-                >
-                  <SkiaImage
-                    image={photoImage}
+            {showLoupe ? (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.loupeContainer,
+                  loupeOnLeft ? styles.loupeLeft : styles.loupeRight,
+                ]}
+              >
+                <Canvas style={{ width: LOUPE_SIZE, height: LOUPE_SIZE }}>
+                  <Rect
                     x={0}
                     y={0}
-                    width={canvasSize.width}
-                    height={canvasSize.height}
-                    fit="cover"
+                    width={LOUPE_SIZE}
+                    height={LOUPE_SIZE}
+                    color={backgroundColor}
                   />
-                </Mask>
-              ) : photoImage ? (
-                <SkiaImage
-                  image={photoImage}
-                  x={0}
-                  y={0}
-                  width={canvasSize.width}
-                  height={canvasSize.height}
-                  fit="cover"
-                />
-              ) : null}
-            </Canvas>
+                  <Group
+                    transform={[
+                      { translateX: LOUPE_SIZE / 2 - loupeTouchX * LOUPE_ZOOM },
+                      { translateY: LOUPE_SIZE / 2 - loupeTouchY * LOUPE_ZOOM },
+                      { scale: LOUPE_ZOOM },
+                    ]}
+                  >
+                    {renderCompositedScene()}
+                  </Group>
+                  <Circle
+                    cx={LOUPE_SIZE / 2}
+                    cy={LOUPE_SIZE / 2}
+                    r={loupeBrushRadius}
+                    style="stroke"
+                    strokeWidth={1.75}
+                    color={brushMode === 'erase' ? '#EF4444' : '#22C55E'}
+                  />
+                  <Circle
+                    cx={LOUPE_SIZE / 2}
+                    cy={LOUPE_SIZE / 2}
+                    r={2}
+                    color={brushMode === 'erase' ? '#EF4444' : '#22C55E'}
+                  />
+                </Canvas>
+              </View>
+            ) : null}
           </View>
         </GestureDetector>
       ) : null}
