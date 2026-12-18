@@ -18,6 +18,12 @@ import type { SheetTemplate } from '../constants/sheetTemplates';
 import { buildSkiaPathFromPoints } from '../components/SkiaMaskEditor';
 import type { MaskStroke } from '../store/useIdPhotoStore';
 import {
+  buildPhotoColorMatrix,
+  DEFAULT_PHOTO_ADJUSTMENTS,
+  isDefaultAdjustments,
+  type PhotoAdjustments,
+} from './colorFilters';
+import {
   CUT_LINE_COLOR,
   CUT_LINE_STROKE_PX,
   generateCutLines,
@@ -29,6 +35,7 @@ export interface RenderSingleIdPhotoInput {
   photoUri: string;
   maskUri?: string | null;
   maskStrokes?: MaskStroke[];
+  adjustments?: PhotoAdjustments;
   widthPx: number;
   heightPx: number;
   backgroundColor?: string;
@@ -49,6 +56,7 @@ export interface RenderPrintSheetInput {
   photoUri: string;
   maskUri?: string | null;
   maskStrokes?: MaskStroke[];
+  adjustments?: PhotoAdjustments;
   backgroundColor?: string;
   edgeFeathering?: boolean;
   template: SheetTemplate;
@@ -86,7 +94,8 @@ export function drawImageCover(
   dstX: number,
   dstY: number,
   dstW: number,
-  dstH: number
+  dstH: number,
+  colorMatrix?: number[]
 ) {
   const imgW = image.width();
   const imgH = image.height();
@@ -107,7 +116,13 @@ export function drawImageCover(
   }
 
   const paint = Skia.Paint();
+  const colorFilter = colorMatrix
+    ? Skia.ColorFilter.MakeMatrix(colorMatrix)
+    : null;
   try {
+    if (colorFilter) {
+      paint.setColorFilter(colorFilter);
+    }
     canvas.drawImageRectOptions(
       image,
       Skia.XYWHRect(srcX, srcY, srcW, srcH),
@@ -117,6 +132,7 @@ export function drawImageCover(
       paint
     );
   } finally {
+    colorFilter?.dispose();
     paint.dispose();
   }
 }
@@ -236,28 +252,44 @@ async function buildCompositedPhotoImage(
   photoUri: string,
   maskUri: string | null | undefined,
   maskStrokes: MaskStroke[],
+  adjustments: PhotoAdjustments,
   backgroundColor: string,
   edgeFeathering: boolean
 ): Promise<SkImage> {
   const foreground = await loadSkiaImage(photoUri);
+  const colorMatrix = isDefaultAdjustments(adjustments)
+    ? undefined
+    : buildPhotoColorMatrix(adjustments);
 
-  if (!maskUri) {
+  if (!maskUri && !colorMatrix) {
     return foreground;
   }
 
-  const baseMask = await loadSkiaImage(maskUri);
   const width = foreground.width();
   const height = foreground.height();
   const surface = Skia.Surface.MakeOffscreen(width, height);
 
   if (!surface) {
-    baseMask.dispose();
     foreground.dispose();
     throw new Error(
       `Unable to allocate compositing surface (${width}×${height} px).`
     );
   }
 
+  if (!maskUri) {
+    try {
+      const canvas = surface.getCanvas();
+      canvas.drawColor(Skia.Color(backgroundColor));
+      drawImageCover(canvas, foreground, 0, 0, width, height, colorMatrix);
+      surface.flush();
+      return surface.makeImageSnapshot();
+    } finally {
+      foreground.dispose();
+      surface.dispose();
+    }
+  }
+
+  const baseMask = await loadSkiaImage(maskUri);
   const refinedMask = buildRefinedMaskImage(
     baseMask,
     width,
@@ -272,7 +304,7 @@ async function buildCompositedPhotoImage(
 
     // Isolate foreground + DstIn mask inside an offscreen layer so the solid backdrop stays intact.
     canvas.saveLayer();
-    drawImageCover(canvas, foreground, 0, 0, width, height);
+    drawImageCover(canvas, foreground, 0, 0, width, height, colorMatrix);
 
     const maskPaint = Skia.Paint();
     try {
@@ -309,6 +341,7 @@ export async function renderSingleIdPhoto({
   photoUri,
   maskUri = null,
   maskStrokes = [],
+  adjustments = DEFAULT_PHOTO_ADJUSTMENTS,
   widthPx,
   heightPx,
   backgroundColor = '#FFFFFF',
@@ -327,6 +360,7 @@ export async function renderSingleIdPhoto({
     photoUri,
     maskUri,
     maskStrokes,
+    adjustments,
     backgroundColor,
     edgeFeathering
   );
@@ -366,6 +400,7 @@ export async function renderPrintSheet({
   photoUri,
   maskUri = null,
   maskStrokes = [],
+  adjustments = DEFAULT_PHOTO_ADJUSTMENTS,
   backgroundColor = '#FFFFFF',
   edgeFeathering = true,
   template,
@@ -385,6 +420,7 @@ export async function renderPrintSheet({
     photoUri,
     maskUri,
     maskStrokes,
+    adjustments,
     backgroundColor,
     edgeFeathering
   );

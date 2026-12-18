@@ -38,6 +38,7 @@ export default function IdPhotoExportScreen() {
   const croppedUri = useIdPhotoStore((state) => state.croppedUri);
   const maskUri = useIdPhotoStore((state) => state.maskUri);
   const maskStrokes = useIdPhotoStore((state) => state.maskStrokes);
+  const adjustments = useIdPhotoStore((state) => state.adjustments);
   const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
   const presetKey = useIdPhotoStore((state) => state.preset);
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
@@ -104,6 +105,7 @@ export default function IdPhotoExportScreen() {
         photoUri: croppedUri,
         maskUri,
         maskStrokes,
+        adjustments,
         widthPx: activePreset.widthPx,
         heightPx: activePreset.heightPx,
         backgroundColor,
@@ -138,6 +140,7 @@ export default function IdPhotoExportScreen() {
         photoUri: croppedUri,
         maskUri,
         maskStrokes,
+        adjustments,
         backgroundColor,
         edgeFeathering,
         template: activeTemplate,
@@ -172,6 +175,7 @@ export default function IdPhotoExportScreen() {
         photoUri: croppedUri,
         maskUri,
         maskStrokes,
+        adjustments,
         backgroundColor,
         edgeFeathering,
         template: activeTemplate,

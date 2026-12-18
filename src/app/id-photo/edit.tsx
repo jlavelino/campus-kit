@@ -5,6 +5,7 @@ import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { BackgroundColorPicker } from '@/features/id-photo/components/BackgroundColorPicker';
 import { BrushControls } from '@/features/id-photo/components/BrushControls';
+import { PhotoPolishControls } from '@/features/id-photo/components/PhotoPolishControls';
 import { SkiaMaskEditor } from '@/features/id-photo/components/SkiaMaskEditor';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
 import {
@@ -330,6 +331,10 @@ export default function IdPhotoEditScreen() {
 
         <Card style={styles.toolCard}>
           <BackgroundColorPicker />
+        </Card>
+
+        <Card style={styles.toolCard}>
+          <PhotoPolishControls />
         </Card>
 
         <Card style={styles.switchCard}>
