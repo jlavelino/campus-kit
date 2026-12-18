@@ -1,8 +1,10 @@
+import { Platform } from 'react-native';
 import {
   BlendMode,
   BlurStyle,
   FilterMode,
   ImageFormat,
+  matchFont,
   MipmapMode,
   PaintStyle,
   Skia,
@@ -36,6 +38,7 @@ export interface RenderSingleIdPhotoInput {
   maskUri?: string | null;
   maskStrokes?: MaskStroke[];
   adjustments?: PhotoAdjustments;
+  nameTagText?: string | null;
   widthPx: number;
   heightPx: number;
   backgroundColor?: string;
@@ -57,6 +60,7 @@ export interface RenderPrintSheetInput {
   maskUri?: string | null;
   maskStrokes?: MaskStroke[];
   adjustments?: PhotoAdjustments;
+  nameTagText?: string | null;
   backgroundColor?: string;
   edgeFeathering?: boolean;
   template: SheetTemplate;
@@ -150,6 +154,57 @@ export function writeRenderedBytes(
 }
 
 const EXPORT_FEATHER_SIGMA = 1.5;
+const NAME_TAG_HEIGHT_RATIO = 0.13;
+
+function drawNameTagStrip(
+  canvas: SkCanvas,
+  width: number,
+  height: number,
+  rawText: string
+) {
+  const text = rawText.trim().toUpperCase();
+  if (!text) return;
+
+  const stripHeight = Math.max(24, Math.round(height * NAME_TAG_HEIGHT_RATIO));
+  const stripY = height - stripHeight;
+  const maxTextWidth = width * 0.9;
+  const fontFamily = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
+
+  let fontSize = Math.max(12, Math.round(stripHeight * 0.42));
+  let font = matchFont({ fontFamily, fontSize, fontWeight: 'bold' });
+  let bounds = font.measureText(text);
+
+  while (bounds.width > maxTextWidth && fontSize > 10) {
+    fontSize -= 2;
+    font = matchFont({ fontFamily, fontSize, fontWeight: 'bold' });
+    bounds = font.measureText(text);
+  }
+
+  const stripPaint = Skia.Paint();
+  const dividerPaint = Skia.Paint();
+  const textPaint = Skia.Paint();
+
+  try {
+    stripPaint.setColor(Skia.Color('#FFFFFF'));
+    canvas.drawRect(Skia.XYWHRect(0, stripY, width, stripHeight), stripPaint);
+
+    dividerPaint.setColor(Skia.Color('#CBD5E1'));
+    canvas.drawRect(
+      Skia.XYWHRect(0, stripY, width, Math.max(1, Math.round(height * 0.003))),
+      dividerPaint
+    );
+
+    textPaint.setColor(Skia.Color('#000000'));
+    textPaint.setAntiAlias(true);
+    const textX = Math.max(8, (width - bounds.width) / 2);
+    const textY = stripY + stripHeight / 2 + bounds.height * 0.35;
+    canvas.drawText(text, textX, textY, textPaint, font);
+  } finally {
+    textPaint.dispose();
+    dividerPaint.dispose();
+    stripPaint.dispose();
+  }
+}
 
 function buildRefinedMaskImage(
   baseMask: SkImage,
@@ -253,6 +308,7 @@ async function buildCompositedPhotoImage(
   maskUri: string | null | undefined,
   maskStrokes: MaskStroke[],
   adjustments: PhotoAdjustments,
+  nameTagText: string | null | undefined,
   backgroundColor: string,
   edgeFeathering: boolean
 ): Promise<SkImage> {
@@ -260,8 +316,9 @@ async function buildCompositedPhotoImage(
   const colorMatrix = isDefaultAdjustments(adjustments)
     ? undefined
     : buildPhotoColorMatrix(adjustments);
+  const normalizedNameTag = nameTagText?.trim() || null;
 
-  if (!maskUri && !colorMatrix) {
+  if (!maskUri && !colorMatrix && !normalizedNameTag) {
     return foreground;
   }
 
@@ -281,6 +338,9 @@ async function buildCompositedPhotoImage(
       const canvas = surface.getCanvas();
       canvas.drawColor(Skia.Color(backgroundColor));
       drawImageCover(canvas, foreground, 0, 0, width, height, colorMatrix);
+      if (normalizedNameTag) {
+        drawNameTagStrip(canvas, width, height, normalizedNameTag);
+      }
       surface.flush();
       return surface.makeImageSnapshot();
     } finally {
@@ -322,6 +382,9 @@ async function buildCompositedPhotoImage(
     }
 
     canvas.restore();
+    if (normalizedNameTag) {
+      drawNameTagStrip(canvas, width, height, normalizedNameTag);
+    }
     surface.flush();
 
     return surface.makeImageSnapshot();
@@ -342,6 +405,7 @@ export async function renderSingleIdPhoto({
   maskUri = null,
   maskStrokes = [],
   adjustments = DEFAULT_PHOTO_ADJUSTMENTS,
+  nameTagText = null,
   widthPx,
   heightPx,
   backgroundColor = '#FFFFFF',
@@ -361,6 +425,7 @@ export async function renderSingleIdPhoto({
     maskUri,
     maskStrokes,
     adjustments,
+    nameTagText,
     backgroundColor,
     edgeFeathering
   );
@@ -401,6 +466,7 @@ export async function renderPrintSheet({
   maskUri = null,
   maskStrokes = [],
   adjustments = DEFAULT_PHOTO_ADJUSTMENTS,
+  nameTagText = null,
   backgroundColor = '#FFFFFF',
   edgeFeathering = true,
   template,
@@ -421,6 +487,7 @@ export async function renderPrintSheet({
     maskUri,
     maskStrokes,
     adjustments,
+    nameTagText,
     backgroundColor,
     edgeFeathering
   );
