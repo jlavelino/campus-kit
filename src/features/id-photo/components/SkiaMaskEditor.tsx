@@ -11,6 +11,7 @@ import {
   BlurMask,
   Canvas,
   Circle,
+  ColorMatrix,
   Group,
   Image as SkiaImage,
   Mask,
@@ -21,6 +22,10 @@ import {
 } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { COLORS, RADIUS } from '@/shared/theme';
+import {
+  buildPhotoColorMatrix,
+  isDefaultAdjustments,
+} from '../services/colorFilters';
 import {
   useIdPhotoStore,
   type MaskStroke,
@@ -137,7 +142,14 @@ export function SkiaMaskEditor({
   const brushSize = useIdPhotoStore((state) => state.brushSize);
   const brushHardness = useIdPhotoStore((state) => state.brushHardness);
   const maskStrokes = useIdPhotoStore((state) => state.maskStrokes);
+  const adjustments = useIdPhotoStore((state) => state.adjustments);
   const pushStroke = useIdPhotoStore((state) => state.pushStroke);
+
+  const hasColorFilter = !isDefaultAdjustments(adjustments);
+  const colorMatrix = useMemo(
+    () => buildPhotoColorMatrix(adjustments),
+    [adjustments]
+  );
 
   const photoImage = useImage(photoUri);
   const maskImage = useImage(maskUri ?? undefined);
@@ -294,7 +306,9 @@ export function SkiaMaskEditor({
               width={canvasSize.width}
               height={canvasSize.height}
               fit="cover"
-            />
+            >
+              {hasColorFilter ? <ColorMatrix matrix={colorMatrix} /> : null}
+            </SkiaImage>
           </Mask>
         ) : photoImage ? (
           <SkiaImage
@@ -304,7 +318,9 @@ export function SkiaMaskEditor({
             width={canvasSize.width}
             height={canvasSize.height}
             fit="cover"
-          />
+          >
+            {hasColorFilter ? <ColorMatrix matrix={colorMatrix} /> : null}
+          </SkiaImage>
         ) : null}
       </>
     );

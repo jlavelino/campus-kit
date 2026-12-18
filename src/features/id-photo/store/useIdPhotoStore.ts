@@ -52,6 +52,8 @@ interface IdPhotoState {
   maskStrokes: MaskStroke[];
   redoStrokes: MaskStroke[];
   adjustments: PhotoAdjustments;
+  nameTagEnabled: boolean;
+  nameTagText: string;
   preset: IdPresetKey;
   customDimensions: CustomIdDimensions;
   backgroundColor: string;
@@ -74,6 +76,8 @@ interface IdPhotoState {
   clearStrokes: () => void;
   setAdjustment: (key: keyof PhotoAdjustments, value: number) => void;
   resetAdjustments: () => void;
+  setNameTagEnabled: (enabled: boolean) => void;
+  setNameTagText: (text: string) => void;
   setPreset: (preset: IdPresetKey) => void;
   setCustomDimensions: (dimensions: CustomIdDimensions) => void;
   setBackgroundColor: (color: string) => void;
@@ -101,6 +105,8 @@ const initialState = {
   brushSize: 24,
   brushHardness: 'soft' as BrushHardness,
   adjustments: { ...DEFAULT_PHOTO_ADJUSTMENTS },
+  nameTagEnabled: false,
+  nameTagText: '',
   preset: '2x2' as IdPresetKey,
   customDimensions: DEFAULT_CUSTOM_DIMENSIONS,
   backgroundColor: '#FFFFFF',
@@ -197,6 +203,8 @@ export const useIdPhotoStore = create<IdPhotoState>((set) => ({
     })),
   resetAdjustments: () =>
     set({ adjustments: { ...DEFAULT_PHOTO_ADJUSTMENTS } }),
+  setNameTagEnabled: (nameTagEnabled) => set({ nameTagEnabled }),
+  setNameTagText: (nameTagText) => set({ nameTagText }),
   setPreset: (preset) => set({ preset }),
   setCustomDimensions: (customDimensions) =>
     set({ customDimensions, preset: 'custom' }),
