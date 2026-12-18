@@ -35,6 +35,21 @@ export interface SavedProjectsIndex {
   projects: SavedIdProject[];
 }
 
+export interface SaveProjectInput {
+  renderedPhotoUri: string;
+  thumbnailUri?: string;
+  widthPx: number;
+  heightPx: number;
+  preset: IdPresetKey;
+  customDimensions: CustomIdDimensions;
+  paperSheet: PaperSheetKey;
+  backgroundColor: string;
+  edgeFeathering: boolean;
+  adjustments: PhotoAdjustments;
+  nameTagEnabled: boolean;
+  nameTagText: string;
+}
+
 export function createProjectId(): string {
   const suffix = Math.random().toString(36).slice(2, 8);
   return `id-${Date.now()}-${suffix}`;
@@ -65,4 +80,97 @@ export function getProjectPhotoFile(projectId: string): File {
 
 export function getProjectThumbnailFile(projectId: string): File {
   return new File(getProjectsDirectory(), `${projectId}-thumb.jpg`);
+}
+
+async function readProjectsIndex(): Promise<SavedProjectsIndex> {
+  const indexFile = getProjectsIndexFile();
+  if (!indexFile.exists) {
+    return { version: PROJECTS_SCHEMA_VERSION, projects: [] };
+  }
+
+  try {
+    const raw = await indexFile.text();
+    const parsed = JSON.parse(raw) as Partial<SavedProjectsIndex>;
+    if (!Array.isArray(parsed.projects)) {
+      return { version: PROJECTS_SCHEMA_VERSION, projects: [] };
+    }
+    return {
+      version: PROJECTS_SCHEMA_VERSION,
+      projects: parsed.projects,
+    };
+  } catch {
+    return { version: PROJECTS_SCHEMA_VERSION, projects: [] };
+  }
+}
+
+export function writeProjectsIndex(index: SavedProjectsIndex): void {
+  ensureProjectsDirectory();
+  const indexFile = getProjectsIndexFile();
+  indexFile.write(JSON.stringify(index, null, 2));
+}
+
+/**
+ * Lists all locally saved ID photo projects sorted newest-first,
+ * skipping any entries whose persisted image file was removed externally.
+ */
+export async function listProjects(): Promise<SavedIdProject[]> {
+  const index = await readProjectsIndex();
+  return index.projects
+    .filter((project) => new File(project.renderedPhotoUri).exists)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/**
+ * Copies the rendered 300 DPI ID photo into persistent document storage and
+ * appends its metadata + timestamps to the local projects JSON index.
+ */
+export async function saveProject(
+  input: SaveProjectInput
+): Promise<SavedIdProject> {
+  ensureProjectsDirectory();
+
+  const id = createProjectId();
+  const now = new Date().toISOString();
+
+  const sourcePhoto = new File(input.renderedPhotoUri);
+  const photoBytes = await sourcePhoto.bytes();
+  const destPhoto = getProjectPhotoFile(id);
+  destPhoto.write(photoBytes);
+
+  let persistedThumbUri = destPhoto.uri;
+  if (input.thumbnailUri && input.thumbnailUri !== input.renderedPhotoUri) {
+    const sourceThumb = new File(input.thumbnailUri);
+    if (sourceThumb.exists) {
+      const thumbBytes = await sourceThumb.bytes();
+      const destThumb = getProjectThumbnailFile(id);
+      destThumb.write(thumbBytes);
+      persistedThumbUri = destThumb.uri;
+    }
+  }
+
+  const project: SavedIdProject = {
+    id,
+    createdAt: now,
+    updatedAt: now,
+    preset: input.preset,
+    customDimensions: { ...input.customDimensions },
+    paperSheet: input.paperSheet,
+    backgroundColor: input.backgroundColor,
+    edgeFeathering: input.edgeFeathering,
+    adjustments: { ...input.adjustments },
+    nameTagEnabled: input.nameTagEnabled,
+    nameTagText: input.nameTagText,
+    renderedPhotoUri: destPhoto.uri,
+    thumbnailUri: persistedThumbUri,
+    widthPx: input.widthPx,
+    heightPx: input.heightPx,
+  };
+
+  const index = await readProjectsIndex();
+  writeProjectsIndex({
+    version: PROJECTS_SCHEMA_VERSION,
+    projects: [project, ...index.projects],
+  });
+
+  return project;
 }
