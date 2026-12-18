@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Platform,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -15,9 +16,11 @@ import {
   Group,
   Image as SkiaImage,
   Mask,
+  matchFont,
   Path,
   Rect,
   Skia,
+  Text as SkiaText,
   useImage,
 } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -45,6 +48,7 @@ export interface SkiaMaskEditorProps {
 
 const DEFAULT_MAX_WIDTH = 280;
 const PREVIEW_FEATHER_BLUR = 1.2;
+const NAME_TAG_HEIGHT_RATIO = 0.13;
 const LOUPE_SIZE = 96;
 const LOUPE_ZOOM = 2.2;
 const LOUPE_MARGIN = 10;
@@ -143,6 +147,9 @@ export function SkiaMaskEditor({
   const brushHardness = useIdPhotoStore((state) => state.brushHardness);
   const maskStrokes = useIdPhotoStore((state) => state.maskStrokes);
   const adjustments = useIdPhotoStore((state) => state.adjustments);
+  const presetKey = useIdPhotoStore((state) => state.preset);
+  const nameTagEnabled = useIdPhotoStore((state) => state.nameTagEnabled);
+  const nameTagText = useIdPhotoStore((state) => state.nameTagText);
   const pushStroke = useIdPhotoStore((state) => state.pushStroke);
 
   const hasColorFilter = !isDefaultAdjustments(adjustments);
@@ -150,6 +157,11 @@ export function SkiaMaskEditor({
     () => buildPhotoColorMatrix(adjustments),
     [adjustments]
   );
+
+  const activeNameTag =
+    presetKey === '2x2' && nameTagEnabled
+      ? nameTagText.trim().toUpperCase() || 'DELA CRUZ, JUAN A.'
+      : null;
 
   const photoImage = useImage(photoUri);
   const maskImage = useImage(maskUri ?? undefined);
@@ -245,6 +257,33 @@ export function SkiaMaskEditor({
     });
   }, [allStrokes, canvasSize]);
 
+  const nameTagLayout = useMemo(() => {
+    if (!activeNameTag || !canvasSize) return null;
+
+    const stripHeight = Math.max(
+      20,
+      Math.round(canvasSize.height * NAME_TAG_HEIGHT_RATIO)
+    );
+    const stripY = canvasSize.height - stripHeight;
+    const maxTextWidth = canvasSize.width * 0.9;
+    const fontFamily = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
+
+    let fontSize = Math.max(9, Math.round(stripHeight * 0.42));
+    let font = matchFont({ fontFamily, fontSize, fontWeight: 'bold' });
+    let bounds = font.measureText(activeNameTag);
+
+    while (bounds.width > maxTextWidth && fontSize > 7) {
+      fontSize -= 1;
+      font = matchFont({ fontFamily, fontSize, fontWeight: 'bold' });
+      bounds = font.measureText(activeNameTag);
+    }
+
+    const textX = Math.max(4, (canvasSize.width - bounds.width) / 2);
+    const textY = stripY + stripHeight / 2 + bounds.height * 0.35;
+
+    return { stripY, stripHeight, font, textX, textY };
+  }, [activeNameTag, canvasSize]);
+
   const renderCompositedScene = () => {
     if (!canvasSize) return null;
 
@@ -311,7 +350,7 @@ export function SkiaMaskEditor({
             </SkiaImage>
           </Mask>
         ) : photoImage ? (
-          <SkiaImage
+            <SkiaImage
             image={photoImage}
             x={0}
             y={0}
@@ -321,6 +360,32 @@ export function SkiaMaskEditor({
           >
             {hasColorFilter ? <ColorMatrix matrix={colorMatrix} /> : null}
           </SkiaImage>
+        ) : null}
+
+        {nameTagLayout && activeNameTag ? (
+          <>
+            <Rect
+              x={0}
+              y={nameTagLayout.stripY}
+              width={canvasSize.width}
+              height={nameTagLayout.stripHeight}
+              color="#FFFFFF"
+            />
+            <Rect
+              x={0}
+              y={nameTagLayout.stripY}
+              width={canvasSize.width}
+              height={1}
+              color="#CBD5E1"
+            />
+            <SkiaText
+              x={nameTagLayout.textX}
+              y={nameTagLayout.textY}
+              text={activeNameTag}
+              font={nameTagLayout.font}
+              color="#000000"
+            />
+          </>
         ) : null}
       </>
     );

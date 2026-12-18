@@ -39,6 +39,8 @@ export default function IdPhotoExportScreen() {
   const maskUri = useIdPhotoStore((state) => state.maskUri);
   const maskStrokes = useIdPhotoStore((state) => state.maskStrokes);
   const adjustments = useIdPhotoStore((state) => state.adjustments);
+  const nameTagEnabled = useIdPhotoStore((state) => state.nameTagEnabled);
+  const nameTagText = useIdPhotoStore((state) => state.nameTagText);
   const edgeFeathering = useIdPhotoStore((state) => state.edgeFeathering);
   const presetKey = useIdPhotoStore((state) => state.preset);
   const customDimensions = useIdPhotoStore((state) => state.customDimensions);
@@ -47,6 +49,8 @@ export default function IdPhotoExportScreen() {
   const setPaperSheet = useIdPhotoStore((state) => state.setPaperSheet);
 
   const activePreset = getActiveIdPreset(presetKey, customDimensions);
+  const activeNameTag =
+    presetKey === '2x2' && nameTagEnabled ? nameTagText.trim() || null : null;
 
   const templates = useMemo(
     () => getTemplatesForPaper(paperSheet),
@@ -106,6 +110,7 @@ export default function IdPhotoExportScreen() {
         maskUri,
         maskStrokes,
         adjustments,
+        nameTagText: activeNameTag,
         widthPx: activePreset.widthPx,
         heightPx: activePreset.heightPx,
         backgroundColor,
@@ -141,6 +146,7 @@ export default function IdPhotoExportScreen() {
         maskUri,
         maskStrokes,
         adjustments,
+        nameTagText: activeNameTag,
         backgroundColor,
         edgeFeathering,
         template: activeTemplate,
@@ -176,6 +182,7 @@ export default function IdPhotoExportScreen() {
         maskUri,
         maskStrokes,
         adjustments,
+        nameTagText: activeNameTag,
         backgroundColor,
         edgeFeathering,
         template: activeTemplate,
