@@ -5,6 +5,7 @@ import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, RADIUS, SPACING } from '@/shared/theme';
 import { BackgroundColorPicker } from '@/features/id-photo/components/BackgroundColorPicker';
 import { BrushControls } from '@/features/id-photo/components/BrushControls';
+import { NameTagControls } from '@/features/id-photo/components/NameTagControls';
 import { PhotoPolishControls } from '@/features/id-photo/components/PhotoPolishControls';
 import { SkiaMaskEditor } from '@/features/id-photo/components/SkiaMaskEditor';
 import { getActiveIdPreset } from '@/features/id-photo/constants/presets';
@@ -336,6 +337,12 @@ export default function IdPhotoEditScreen() {
         <Card style={styles.toolCard}>
           <PhotoPolishControls />
         </Card>
+
+        {presetKey === '2x2' ? (
+          <Card style={styles.toolCard}>
+            <NameTagControls />
+          </Card>
+        ) : null}
 
         <Card style={styles.switchCard}>
           <View style={styles.switchTextCol}>
