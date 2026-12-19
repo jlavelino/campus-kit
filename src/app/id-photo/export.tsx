@@ -24,6 +24,7 @@ import {
   exportSheetAsPdf,
   sharePdfFile,
 } from '@/features/id-photo/services/pdfExporter';
+import { saveProject } from '@/features/id-photo/services/projectStorage';
 import { analyzeSheetLayout } from '@/features/id-photo/services/sheetLayout';
 import {
   renderPrintSheet,
@@ -31,7 +32,7 @@ import {
 } from '@/features/id-photo/services/sheetRenderer';
 import { useIdPhotoStore } from '@/features/id-photo/store/useIdPhotoStore';
 
-type ExportAction = 'single' | 'sheet' | 'pdf' | null;
+type ExportAction = 'single' | 'sheet' | 'pdf' | 'history' | null;
 
 export default function IdPhotoExportScreen() {
   const router = useRouter();
@@ -215,6 +216,55 @@ export default function IdPhotoExportScreen() {
     }
   };
 
+  const handleSaveToHistory = async () => {
+    if (activeExport) return;
+
+    try {
+      setActiveExport('history');
+      setStatusMessage(null);
+
+      const rendered = await renderSingleIdPhoto({
+        photoUri: croppedUri,
+        maskUri,
+        maskStrokes,
+        adjustments,
+        nameTagText: activeNameTag,
+        widthPx: activePreset.widthPx,
+        heightPx: activePreset.heightPx,
+        backgroundColor,
+        edgeFeathering,
+        format: 'jpeg',
+      });
+
+      await saveProject({
+        renderedPhotoUri: rendered.uri,
+        widthPx: rendered.widthPx,
+        heightPx: rendered.heightPx,
+        preset: presetKey,
+        customDimensions,
+        paperSheet,
+        backgroundColor,
+        edgeFeathering,
+        adjustments,
+        nameTagEnabled,
+        nameTagText,
+      });
+
+      const message =
+        'Saved to Saved IDs archive. You can re-export 4R or A4 sheets anytime offline.';
+      setStatusMessage(message);
+    } catch (error) {
+      Alert.alert(
+        'Save to History Failed',
+        error instanceof Error
+          ? error.message
+          : 'Unable to save this ID photo to local history.'
+      );
+    } finally {
+      setActiveExport(null);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView
@@ -355,6 +405,14 @@ export default function IdPhotoExportScreen() {
               style={styles.halfButton}
             />
           </View>
+          <Button
+            label="Save to Saved IDs Archive"
+            variant="ghost"
+            onPress={handleSaveToHistory}
+            disabled={activeExport !== null}
+            loading={activeExport === 'history'}
+            fullWidth
+          />
         </View>
       </ScrollView>
     </SafeAreaView>

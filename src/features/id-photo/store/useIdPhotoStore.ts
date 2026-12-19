@@ -10,6 +10,7 @@ import {
   DEFAULT_PHOTO_ADJUSTMENTS,
   type PhotoAdjustments,
 } from '../services/colorFilters';
+import type { SavedIdProject } from '../services/projectStorage';
 
 export interface ImageDimensions {
   width: number;
@@ -82,6 +83,7 @@ interface IdPhotoState {
   setCustomDimensions: (dimensions: CustomIdDimensions) => void;
   setBackgroundColor: (color: string) => void;
   setPaperSheet: (sheet: PaperSheetKey) => void;
+  loadSavedProject: (project: SavedIdProject) => void;
   reset: () => void;
 }
 
@@ -210,5 +212,18 @@ export const useIdPhotoStore = create<IdPhotoState>((set) => ({
     set({ customDimensions, preset: 'custom' }),
   setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
   setPaperSheet: (paperSheet) => set({ paperSheet }),
+  loadSavedProject: (project) =>
+    set({
+      ...initialState,
+      sourceUri: project.renderedPhotoUri,
+      sourceDimensions: { width: project.widthPx, height: project.heightPx },
+      croppedUri: project.renderedPhotoUri,
+      croppedDimensions: { width: project.widthPx, height: project.heightPx },
+      preset: project.preset,
+      customDimensions: { ...project.customDimensions },
+      backgroundColor: project.backgroundColor,
+      edgeFeathering: project.edgeFeathering,
+      paperSheet: project.paperSheet,
+    }),
   reset: () => set(initialState),
 }));

@@ -14,9 +14,11 @@ import { Button, Card, ScreenHeader } from '@/shared/components';
 import { COLORS, SPACING } from '@/shared/theme';
 import { SavedProjectCard } from '@/features/id-photo/components/SavedProjectCard';
 import {
+  deleteProject,
   listProjects,
   type SavedIdProject,
 } from '@/features/id-photo/services/projectStorage';
+import { useIdPhotoStore } from '@/features/id-photo/store/useIdPhotoStore';
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -58,6 +60,7 @@ const styles = StyleSheet.create({
 
 export default function SavedHistoryScreen() {
   const router = useRouter();
+  const loadSavedProject = useIdPhotoStore((state) => state.loadSavedProject);
   const [projects, setProjects] = useState<SavedIdProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,16 +87,36 @@ export default function SavedHistoryScreen() {
   );
 
   const handleReexport = (project: SavedIdProject) => {
-    Alert.alert(
-      'Re-export Sheet',
-      `Re-exporting project ${project.id} will be wired in Step 6.6.`
-    );
+    loadSavedProject(project);
+    router.push('./id-photo/export');
   };
 
   const handleDelete = (project: SavedIdProject) => {
     Alert.alert(
-      'Delete Project',
-      `Deleting project ${project.id} will be wired in Step 6.6.`
+      'Delete Saved ID?',
+      'This will permanently remove this saved ID photo from your device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteProject(project.id);
+              setProjects((current) =>
+                current.filter((item) => item.id !== project.id)
+              );
+            } catch (error) {
+              Alert.alert(
+                'Delete Failed',
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to delete this saved project.'
+              );
+            }
+          },
+        },
+      ]
     );
   };
 
