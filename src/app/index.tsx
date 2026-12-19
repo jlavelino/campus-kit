@@ -51,6 +51,14 @@ export default function HomeScreen() {
           badge="Offline Student Toolkit"
           title="CampusKit"
           subtitle="Everyday academic and administrative tools for students in the Philippines."
+          rightAction={
+            <Button
+              label="Saved IDs"
+              size="sm"
+              variant="outline"
+              onPress={() => router.push('./history')}
+            />
+          }
           style={styles.header}
         />
 
